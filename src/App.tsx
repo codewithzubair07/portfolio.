@@ -10,6 +10,7 @@ export const App: React.FC = () => {
         <Route path="/" element={<Index />} />
         <Route path="/vlogs" element={<VlogsPage />} />
         <Route path="/vlogs/:vlogId" element={<VlogsPage />} />
+        <Route path="/watch" element={<VlogsPage />} />
         <Route path="*" element={<Index />} />
       </Routes>
     </BrowserRouter>
