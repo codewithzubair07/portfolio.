@@ -20,6 +20,10 @@ import {
   Share2,
 } from "lucide-react";
 import {
+  AdaptiveVideoFrame,
+  type VideoDimensions,
+} from "./AdaptiveVideoFrame";
+import {
   type VlogEntry,
   loadSavedVlogs,
   saveVlogList,
@@ -165,9 +169,10 @@ interface VlogsProps {
   initialVlogId?: string;
 }
 
-interface VideoDims {
-  w: number;
-  h: number;
+function resolveTargetVlogId(initialVlogId?: string): string | undefined {
+  if (initialVlogId) return initialVlogId;
+  if (typeof window === "undefined") return undefined;
+  return new URLSearchParams(window.location.search).get("vlog") || undefined;
 }
 
 function formatSeconds(sec: number): string {
@@ -208,31 +213,23 @@ export const Vlogs: React.FC<VlogsProps> = ({
   const [camError, setCamError] = useState<string | null>(null);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [recordedPreviewUrl, setRecordedPreviewUrl] = useState<string | null>(null);
-  const [studioDims, setStudioDims] = useState<VideoDims | null>(null);
+  const [studioDims, setStudioDims] = useState<VideoDimensions | null>(null);
 
-  // Player Modal states (auto-opens if visited via /vlogs/:vlogId or ?vlog=<id>)
+  // Player Modal states (auto-opens via /?vlog=<id> or /vlogs/:vlogId)
   const [activeVlog, setActiveVlog] = useState<VlogEntry | null>(() => {
-    const queryId =
-      initialVlogId ||
-      (typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search).get("vlog") || undefined
-        : undefined);
-    if (!queryId) return null;
+    const targetId = resolveTargetVlogId(initialVlogId);
+    if (!targetId) return null;
     const saved = loadSavedVlogs();
-    return [...saved, ...DEFAULT_VLOGS].find((v) => v.id === queryId) || null;
+    return [...saved, ...DEFAULT_VLOGS].find((v) => v.id === targetId) || null;
   });
   const [missingSharedNotice, setMissingSharedNotice] = useState<boolean>(() => {
-    const queryId =
-      initialVlogId ||
-      (typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search).get("vlog") || undefined
-        : undefined);
-    if (!queryId) return false;
+    const targetId = resolveTargetVlogId(initialVlogId);
+    if (!targetId) return false;
     const saved = loadSavedVlogs();
-    return ![...saved, ...DEFAULT_VLOGS].some((v) => v.id === queryId);
+    return ![...saved, ...DEFAULT_VLOGS].some((v) => v.id === targetId);
   });
   const [modalVideoUrl, setModalVideoUrl] = useState<string | null>(null);
-  const [modalDims, setModalDims] = useState<VideoDims | null>(null);
+  const [modalDims, setModalDims] = useState<VideoDimensions | null>(null);
 
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -282,7 +279,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
     };
   }, [modalVideoUrl]);
 
-  // If page opened directly via /vlogs/:vlogId for a locally stored clip, hydrate video blob
+  // Hydrate recorded IndexedDB clip when modal opens (including direct shared links)
   useEffect(() => {
     if (!activeVlog?.hasLocalBlob) return;
     let cancelled = false;
@@ -514,7 +511,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
   };
 
   const shareVlogLink = async (vlog: VlogEntry) => {
-    const shareUrl = `${window.location.origin}/vlogs/${encodeURIComponent(vlog.id)}`;
+    const shareUrl = `${window.location.origin}/?vlog=${encodeURIComponent(vlog.id)}`;
     pixelAudio.blip(620);
     if (navigator.share) {
       try {
@@ -527,7 +524,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
         window.setTimeout(() => setSharedId(null), 2000);
         return;
       } catch {
-        // Fallback to clipboard if user dismissed native share dialog
+        // Fallback cleanly to clipboard copy
       }
     }
     navigator.clipboard?.writeText(shareUrl).catch(() => {});
@@ -738,7 +735,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
         {missingSharedNotice && (
           <div className="mb-6 px-4 py-2.5 border-2 border-px-border bg-px-surface font-mono text-xs text-px-accent font-bold flex items-center justify-between">
             <span>
-              &gt; That shared episode link was not found in the public catalog yet (it may still be saved only as a local browser draft).
+              &gt; That shared episode link was not found in the public catalog yet.
             </span>
             <button
               type="button"
@@ -868,45 +865,27 @@ export const Vlogs: React.FC<VlogsProps> = ({
                   </span>
                 </div>
 
-                {/* Viewfinder automatically adjusts to recorded/uploaded video aspect ratio */}
-                <div className="w-full bg-[#111214] border-b-2 border-px-border flex items-center justify-center overflow-hidden">
+                <div className="border-b-2 border-px-border">
                   {recordedPreviewUrl && !camActive ? (
-                    <video
+                    <AdaptiveVideoFrame
+                      key={recordedPreviewUrl}
                       src={recordedPreviewUrl}
                       controls
-                      onLoadedMetadata={(e) => {
-                        const v = e.currentTarget;
-                        if (v.videoWidth > 0 && v.videoHeight > 0) {
-                          setStudioDims({ w: v.videoWidth, h: v.videoHeight });
-                        }
-                      }}
-                      style={
-                        studioDims
-                          ? { aspectRatio: `${studioDims.w} / ${studioDims.h}` }
-                          : undefined
-                      }
-                      className="w-full max-h-[65vh] object-contain block"
+                      maxHeightClass="max-h-[65vh]"
+                      onDimensions={setStudioDims}
                     />
                   ) : camActive ? (
-                    <video
-                      ref={liveVideoRef}
+                    <AdaptiveVideoFrame
+                      key="live-cam"
+                      videoRef={liveVideoRef}
                       muted
                       playsInline
-                      onLoadedMetadata={(e) => {
-                        const v = e.currentTarget;
-                        if (v.videoWidth > 0 && v.videoHeight > 0) {
-                          setStudioDims({ w: v.videoWidth, h: v.videoHeight });
-                        }
-                      }}
-                      style={
-                        studioDims
-                          ? { aspectRatio: `${studioDims.w} / ${studioDims.h}` }
-                          : undefined
-                      }
-                      className="w-full max-h-[65vh] object-contain scale-x-[-1] block"
+                      mirrored
+                      maxHeightClass="max-h-[65vh]"
+                      onDimensions={setStudioDims}
                     />
                   ) : (
-                    <div className="aspect-video w-full flex items-center justify-center p-6 text-center font-mono text-xs text-[#989489]">
+                    <div className="aspect-video w-full bg-[#111214] flex items-center justify-center p-6 text-center font-mono text-xs text-[#989489]">
                       <div className="max-w-xs">
                         <Camera className="w-8 h-8 mx-auto mb-2.5 text-[#efece4]/50" />
                         <p className="mb-1 text-[#efece4]">Owner Camera Standby</p>
@@ -1151,22 +1130,13 @@ export const Vlogs: React.FC<VlogsProps> = ({
 
             <div className="overflow-y-auto">
               {(modalVideoUrl || isDirectVideoSrc(activeVlog.externalVideoUrl)) && (
-                <div className="w-full bg-black border-b-2 border-px-border flex items-center justify-center overflow-hidden">
-                  <video
+                <div className="border-b-2 border-px-border">
+                  <AdaptiveVideoFrame
+                    key={modalVideoUrl || activeVlog.externalVideoUrl}
                     src={modalVideoUrl || activeVlog.externalVideoUrl}
                     controls
-                    onLoadedMetadata={(e) => {
-                      const v = e.currentTarget;
-                      if (v.videoWidth > 0 && v.videoHeight > 0) {
-                        setModalDims({ w: v.videoWidth, h: v.videoHeight });
-                      }
-                    }}
-                    style={
-                      modalDims
-                        ? { aspectRatio: `${modalDims.w} / ${modalDims.h}` }
-                        : undefined
-                    }
-                    className="w-full max-h-[62vh] object-contain block"
+                    maxHeightClass="max-h-[62vh]"
+                    onDimensions={setModalDims}
                   />
                 </div>
               )}
@@ -1205,7 +1175,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
                     <span className="text-px-ink font-semibold">Download .WEBM</span> (place in{" "}
                     <code className="text-px-ink">public/vlogs/</code>) +{" "}
                     <span className="text-px-ink font-semibold">Copy Snippet</span> (add to{" "}
-                    <code className="text-px-ink">DEFAULT_VLOGS</code>) so anyone clicking{" "}
+                    <code className="text-px-ink">DEFAULT_VLOGS</code>) so anyone opening the{" "}
                     <span className="text-px-accent font-semibold">Share Link</span> can watch it.
                   </div>
                 )}
