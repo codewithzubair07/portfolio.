@@ -1,13 +1,13 @@
 import React, { useState } from "react";
-import { motion } from "framer-motion";
 import { Server, Terminal, Sparkles } from "lucide-react";
+import { pixelAudio } from "../utils/pixelAudio";
 
 interface SkillCategory {
   id: string;
   name: string;
   icon: React.ComponentType<{ className?: string }>;
   description: string;
-  skills: { name: string; level: string; note: string }[];
+  skills: { name: string; level: string; bars: number; note: string }[];
 }
 
 const SKILL_CATEGORIES: SkillCategory[] = [
@@ -16,96 +16,89 @@ const SKILL_CATEGORIES: SkillCategory[] = [
     name: "AI & Autonomous Agents",
     icon: Sparkles,
     description:
-      "End-to-end architectures for intelligent conversational bots, multi-modal pipelines, and RAG retrieval systems.",
+      "Production architectures for conversational voice agents, multi-modal RAG pipelines, and tool-calling workflows.",
     skills: [
-      { name: "Gemini & OpenRouter LLMs", level: "Advanced", note: "Production orchestration" },
-      { name: "RAG & Vector Retrieval", level: "Production", note: "ChromaDB, semantic search" },
-      { name: "Groq (Llama 3 70B)", level: "High Speed", note: "Sub-2s inference latency" },
-      { name: "Voice AI & Cloning", level: "Applied", note: "ElevenLabs & Voxtral STT" },
-      { name: "Google ADK & MCP", level: "Certified", note: "BigQuery & Cloud Run agents" },
-      { name: "Selenium Automation", level: "Practical", note: "Autonomous web tasks" },
+      { name: "Gemini & OpenRouter", level: "ADVANCED", bars: 5, note: "Multi-model orchestration" },
+      { name: "RAG & ChromaDB", level: "PRODUCTION", bars: 5, note: "Vector & hybrid retrieval" },
+      { name: "Groq (Llama 3 70B)", level: "HIGH-SPEED", bars: 4, note: "Sub-2s inference latency" },
+      { name: "Voice AI & Cloning", level: "APPLIED", bars: 4, note: "ElevenLabs & Voxtral STT" },
+      { name: "Google ADK & MCP", level: "CERTIFIED", bars: 4, note: "BigQuery & Cloud Run agents" },
+      { name: "Selenium Automation", level: "PRACTICAL", bars: 4, note: "Autonomous web tasks" },
     ],
   },
   {
     id: "fullstack",
-    name: "Full-Stack Web & Backend",
+    name: "Full-Stack Web & APIs",
     icon: Server,
     description:
-      "Scalable web applications, high-concurrency APIs, and resilient data models built on modern JavaScript & Python.",
+      "Resilient TypeScript & Python web applications, high-concurrency endpoints, and clean relational/document schemas.",
     skills: [
-      { name: "React & Next.js", level: "Core", note: "Modern component architecture" },
-      { name: "Node.js & Express", level: "Core", note: "REST APIs & middleware" },
-      { name: "FastAPI (Python)", level: "Advanced", note: "Async Python backends" },
-      { name: "TypeScript & JavaScript", level: "Fluent", note: "Type-safe engineering" },
-      { name: "MongoDB & MERN", level: "Internship", note: "Ardent Software certified" },
-      { name: "SQLite & SQL", level: "Embedded", note: "High-performance storage" },
+      { name: "React & Next.js", level: "CORE", bars: 5, note: "Component systems" },
+      { name: "Node.js & Express", level: "CORE", bars: 5, note: "REST APIs & middleware" },
+      { name: "FastAPI (Python)", level: "ADVANCED", bars: 5, note: "Async Python services" },
+      { name: "TypeScript & JS", level: "FLUENT", bars: 5, note: "Strict end-to-end types" },
+      { name: "MongoDB & MERN", level: "INTERNSHIP", bars: 4, note: "Ardent Software certified" },
+      { name: "SQLite & SQL", level: "EMBEDDED", bars: 4, note: "Zero-latency state" },
     ],
   },
   {
     id: "systems-tools",
-    name: "DevOps & Open-Source Tools",
+    name: "Systems, DevOps & OSS",
     icon: Terminal,
     description:
-      "Reliable delivery pipelines, containerization, and battle-tested open-source development workflows.",
+      "Containerized deployment, Linux administration, security hardening, and battle-tested open-source tooling.",
     skills: [
-      { name: "Git & GitHub", level: "168+ PRs", note: "102 repos contributed" },
-      { name: "Docker & systemd", level: "Production", note: "Containerized deployment" },
-      { name: "Google Cloud Platform", level: "Academy '26", note: "Cloud Run & BigQuery" },
-      { name: "Linux & WSL2", level: "Daily Driver", note: "Ubuntu system admin" },
-      { name: "Rust (Basic)", level: "Fuzz Testing", note: "vero-audit-guard mutation" },
-      { name: "WebSocket Auth", level: "Hardening", note: "Xconfess rate-limiting" },
+      { name: "Git & GitHub", level: "168+ PRS", bars: 5, note: "102 repos contributed" },
+      { name: "Docker & systemd", level: "PRODUCTION", bars: 4, note: "24/7 daemon hosting" },
+      { name: "Google Cloud Platform", level: "ACADEMY '26", bars: 4, note: "Cloud Run & BigQuery" },
+      { name: "Linux & WSL2", level: "DAILY", bars: 5, note: "Ubuntu shell & scripting" },
+      { name: "Rust (Fuzzing)", level: "SECURITY", bars: 3, note: "Mutation test harnesses" },
+      { name: "WebSocket Hardening", level: "APPLIED", bars: 4, note: "Auth & rate limiting" },
     ],
   },
 ];
 
 export const SkillsArsenal: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>("ai-agents");
-
-  const currentCategory =
-    SKILL_CATEGORIES.find((cat) => cat.id === activeTab) || SKILL_CATEGORIES[0];
+  const current = SKILL_CATEGORIES.find((c) => c.id === activeTab) || SKILL_CATEGORIES[0];
 
   return (
-    <section id="skills" className="bg-bg py-16 md:py-24 relative border-t border-stroke/40">
-      <div className="max-w-[1200px] mx-auto px-6 md:px-10 lg:px-16">
-        {/* Section Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: [0.25, 0.1, 0.25, 1] }}
-          viewport={{ once: true, margin: "-80px" }}
-          className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6"
-        >
+    <section id="skills" className="py-16 md:py-24 border-b-2 border-px-border bg-px-bg">
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-12">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6 pb-8 border-b-2 border-px-hairline">
           <div>
-            <div className="flex items-center gap-3 mb-4">
-              <span className="w-8 h-px bg-stroke inline-block" />
-              <span className="text-xs text-muted uppercase tracking-[0.3em] font-medium font-mono">
+            <div className="flex items-center gap-2.5 mb-3">
+              <span className="font-mono text-xs font-bold px-2 py-0.5 bg-px-accent text-px-accent-ink">
+                03
+              </span>
+              <span className="font-mono text-xs uppercase tracking-[0.25em] text-px-muted font-semibold">
                 Technical Stack
               </span>
             </div>
-
-            <h2 className="text-4xl md:text-5xl lg:text-6xl text-text-primary tracking-tight font-light">
-              Engineering{" "}
-              <span className="font-display italic font-normal">arsenal</span>
+            <h2 className="font-display font-bold text-3xl sm:text-4xl md:text-5xl text-px-ink tracking-tight uppercase">
+              Engineering Arsenal
             </h2>
-
-            <p className="text-sm md:text-base text-muted mt-3 max-w-lg leading-relaxed">
-              Battle-tested tools and frameworks utilized across production AI agents, full-stack backends, and 168+ open-source contributions.
+            <p className="text-sm sm:text-base text-px-muted mt-3 max-w-xl leading-relaxed">
+              Practical tools and runtimes used across autonomous agents, production backends, and open-source sprints.
             </p>
           </div>
 
-          {/* Category Tabs */}
-          <div className="flex items-center gap-2 p-1.5 rounded-full bg-surface/60 border border-stroke backdrop-blur-md self-start md:self-auto overflow-x-auto max-w-full">
+          <div className="flex flex-wrap gap-2">
             {SKILL_CATEGORIES.map((cat) => {
               const Icon = cat.icon;
               const isActive = cat.id === activeTab;
               return (
                 <button
                   key={cat.id}
-                  onClick={() => setActiveTab(cat.id)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-all duration-300 cursor-pointer whitespace-nowrap ${
+                  type="button"
+                  onClick={() => {
+                    pixelAudio.tick();
+                    setActiveTab(cat.id);
+                  }}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 border-2 border-px-border font-mono text-xs font-bold cursor-pointer transition-all ${
                     isActive
-                      ? "bg-text-primary text-bg shadow-md"
-                      : "text-muted hover:text-text-primary hover:bg-white/5"
+                      ? "bg-px-ink text-px-bg"
+                      : "bg-px-surface text-px-ink hover:bg-px-alt shadow-px-sm"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -114,41 +107,50 @@ export const SkillsArsenal: React.FC = () => {
               );
             })}
           </div>
-        </motion.div>
+        </div>
 
-        {/* Active Category Display */}
-        <div className="p-6 md:p-8 rounded-3xl bg-surface/30 border border-stroke relative overflow-hidden">
-          {/* Subtle ambient light */}
-          <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/5 blur-[90px] rounded-full pointer-events-none" />
-
-          <div className="mb-6">
-            <p className="text-xs md:text-sm text-text-primary/70 font-light">
-              {currentCategory.description}
+        <div className="px-box p-5 sm:p-7">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-6 border-b border-px-hairline">
+            <p className="font-mono text-xs sm:text-sm text-px-muted">
+              {current.description}
             </p>
+            <span className="font-mono text-[10px] font-bold text-px-accent shrink-0">
+              [{current.skills.length} MODULES]
+            </span>
           </div>
 
-          {/* Grid of skills */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {currentCategory.skills.map((skill, idx) => (
-              <motion.div
+            {current.skills.map((skill) => (
+              <div
                 key={skill.name}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: idx * 0.05 }}
-                className="p-4 rounded-2xl bg-bg/70 border border-stroke/70 hover:border-white/20 transition-all duration-300 group flex items-start justify-between gap-3"
+                className="p-4 border-2 border-px-hairline hover:border-px-border bg-px-bg transition-colors flex flex-col justify-between gap-3"
               >
-                <div>
-                  <h4 className="text-sm font-medium text-text-primary group-hover:text-white transition-colors">
-                    {skill.name}
-                  </h4>
-                  <p className="text-[11px] text-muted font-mono mt-1">
-                    {skill.note}
-                  </p>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h4 className="font-mono text-sm font-bold text-px-ink">
+                      {skill.name}
+                    </h4>
+                    <p className="font-mono text-[11px] text-px-muted mt-0.5">
+                      {skill.note}
+                    </p>
+                  </div>
+                  <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 border border-px-border bg-px-surface text-px-accent shrink-0">
+                    {skill.level}
+                  </span>
                 </div>
-                <span className="text-[10px] font-mono text-[#89AACC] px-2 py-0.5 rounded-full bg-[#89AACC]/10 border border-[#89AACC]/20 shrink-0">
-                  {skill.level}
-                </span>
-              </motion.div>
+
+                {/* 5-segment crisp bitmap proficiency meter */}
+                <div className="flex items-center gap-1" aria-label={`Level ${skill.bars} of 5`}>
+                  {[1, 2, 3, 4, 5].map((seg) => (
+                    <span
+                      key={seg}
+                      className={`h-2 flex-1 border border-px-border ${
+                        seg <= skill.bars ? "bg-px-ink" : "bg-px-alt"
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>
@@ -156,3 +158,5 @@ export const SkillsArsenal: React.FC = () => {
     </section>
   );
 };
+
+export default SkillsArsenal;

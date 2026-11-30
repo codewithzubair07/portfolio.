@@ -1,121 +1,209 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import { Sun, Moon, Volume2, VolumeX, Terminal, Menu, X } from "lucide-react";
+import { pixelAudio } from "../utils/pixelAudio";
 
 interface NavbarProps {
-  onOpenResume?: () => void;
-  activeSection?: string;
+  activeSection: string;
+  isDark: boolean;
+  soundOn: boolean;
+  onToggleTheme: () => void;
+  onToggleSound: () => void;
+  onOpenResume: () => void;
+  onOpenPalette: () => void;
 }
 
+const NAV_LINKS = [
+  { num: "01", label: "Work", id: "work" },
+  { num: "02", label: "Open Source", id: "opensource" },
+  { num: "03", label: "Stack", id: "skills" },
+  { num: "04", label: "Writing", id: "journal" },
+  { num: "05", label: "Lab", id: "explorations" },
+];
+
 export const Navbar: React.FC<NavbarProps> = ({
+  activeSection,
+  isDark,
+  soundOn,
+  onToggleTheme,
+  onToggleSound,
   onOpenResume,
-  activeSection = "Home",
+  onOpenPalette,
 }) => {
-  const [scrolled, setScrolled] = useState<boolean>(false);
-  const [logoHovered, setLogoHovered] = useState<boolean>(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [ambientActive, setAmbientActive] = useState(() => pixelAudio.isAmbientPlaying());
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 100);
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    return pixelAudio.subscribe(() => {
+      setAmbientActive(pixelAudio.isAmbientPlaying());
+    });
   }, []);
 
-  const handleNavClick = (link: string) => {
-    if (link === "Home") {
+  const scrollTo = (id: string) => {
+    pixelAudio.tick();
+    setMobileOpen(false);
+    if (id === "home") {
       window.scrollTo({ top: 0, behavior: "smooth" });
-    } else if (link === "Work") {
-      const el = document.getElementById("work");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
-    } else if (link === "Open Source") {
-      const el = document.getElementById("opensource");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
-    } else if (link === "Writing") {
-      const el = document.getElementById("journal");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
-    } else if (link === "Resume") {
-      if (onOpenResume) onOpenResume();
+      return;
     }
-  };
-
-  const handleSayHiClick = () => {
-    const el = document.getElementById("contact");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth" });
-    } else {
-      window.location.href = "mailto:qjuber066@gmail.com";
-    }
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: "smooth" });
   };
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 flex justify-center pt-4 md:pt-6 px-4 pointer-events-none">
-      <div
-        className={`inline-flex items-center rounded-full backdrop-blur-md border border-white/10 bg-surface px-2 py-2 pointer-events-auto transition-all duration-300 ${
-          scrolled ? "shadow-md shadow-black/10 bg-surface/90 border-white/15" : ""
-        }`}
-      >
-        {/* 1. Logo: 9x9 circle with accent gradient border (reverses direction on hover). Inner bg-bg circle with "JQ" in font-display italic text-[13px]. Scales 110% on hover. */}
+    <header className="fixed top-0 left-0 right-0 z-50 bg-px-bg/95 backdrop-blur-sm border-b-2 border-px-border">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
+        {/* Monogram Logo */}
         <button
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          onMouseEnter={() => setLogoHovered(true)}
-          onMouseLeave={() => setLogoHovered(false)}
-          className="relative w-9 h-9 rounded-full p-[1.5px] transition-transform duration-300 hover:scale-110 flex items-center justify-center cursor-pointer select-none"
-          title="Md Juber Quraishi (JQ)"
+          type="button"
+          onClick={() => scrollTo("home")}
+          className="flex items-center gap-2 cursor-pointer group focus:outline-none"
+          title="MD Juber Quraishi"
         >
-          <div
-            className={`absolute inset-0 rounded-full transition-all duration-500 ${
-              logoHovered ? "accent-gradient-rev" : "accent-gradient"
-            }`}
-          />
-          <div className="relative w-full h-full rounded-full bg-bg flex items-center justify-center">
-            <span className="font-display italic text-[13px] text-text-primary leading-none select-none">
-              JQ
-            </span>
-          </div>
+          <span className="w-8 h-8 border-2 border-px-border bg-px-surface shadow-px-sm flex items-center justify-center font-display font-bold text-sm text-px-ink group-hover:bg-px-accent group-hover:text-px-accent-ink transition-colors">
+            JQ
+          </span>
+          <span className="hidden sm:inline-block font-mono text-xs font-bold tracking-wider text-px-ink">
+            JUBER<span className="text-px-accent">_DEV</span>
+          </span>
         </button>
 
-        {/* 2. Divider (hidden on mobile) */}
-        <div className="w-px h-5 bg-stroke mx-1 hidden sm:block" />
-
-        {/* 3. Nav links: ["Home", "Work", "Open Source", "Writing", "Resume"] */}
-        <div className="flex items-center gap-1">
-          {["Home", "Work", "Open Source", "Writing", "Resume"].map((link) => {
-            const isActive = activeSection === link;
+        {/* Center Minimal Pixel Nav */}
+        <nav className="hidden md:flex items-center gap-1 font-mono text-xs">
+          {NAV_LINKS.map((item) => {
+            const isActive = activeSection === item.id;
             return (
               <button
-                key={link}
-                onClick={() => handleNavClick(link)}
-                className={`text-xs sm:text-sm rounded-full px-3 sm:px-4 py-1.5 sm:py-2 transition-all duration-200 cursor-pointer font-medium ${
+                key={item.id}
+                type="button"
+                onClick={() => scrollTo(item.id)}
+                className={`px-3 py-1.5 transition-colors cursor-pointer border-2 ${
                   isActive
-                    ? "text-text-primary bg-stroke/50"
-                    : "text-muted hover:text-text-primary hover:bg-stroke/50"
+                    ? "bg-px-accent text-px-accent-ink border-px-border font-bold shadow-px-sm"
+                    : "border-transparent text-px-muted hover:text-px-ink hover:bg-px-alt"
                 }`}
               >
-                {link}
+                <span className="opacity-60 mr-1">{item.num}.</span>
+                <span>{item.label}</span>
               </button>
             );
           })}
+        </nav>
+
+        {/* Right Controls: Cmd+K, Sound, Theme, Resume */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              pixelAudio.tick();
+              onOpenPalette();
+            }}
+            title="Command Palette (Ctrl+K / Cmd+K)"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 border-2 border-px-border bg-px-surface hover:bg-px-alt font-mono text-[11px] font-semibold text-px-ink shadow-px-sm cursor-pointer"
+          >
+            <Terminal className="w-3.5 h-3.5 text-px-accent" />
+            <span>CMD</span>
+            <kbd className="text-[10px] text-px-muted bg-px-alt px-1 border border-px-hairline">
+              ^K
+            </kbd>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleSound}
+            title={soundOn ? "Mute Gentle Lo-Fi Audio" : "Play Gentle Lo-Fi Audio"}
+            aria-label="Toggle gentle lo-fi ambient sound"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border-2 border-px-border shadow-px-sm cursor-pointer transition-colors font-mono text-[11px] font-bold ${
+              soundOn
+                ? "bg-px-ok text-px-accent-ink"
+                : "bg-px-surface text-px-muted hover:text-px-ink"
+            }`}
+          >
+            {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{soundOn ? "LO-FI" : "MUTE"}</span>
+            {soundOn && ambientActive && (
+              <span className="hidden sm:inline-flex items-end gap-[2px] h-3 ml-0.5" aria-hidden="true">
+                <span className="w-[2px] h-1.5 bg-px-accent-ink animate-pulse" />
+                <span className="w-[2px] h-2.5 bg-px-accent-ink animate-pulse [animation-delay:150ms]" />
+                <span className="w-[2px] h-2 bg-px-accent-ink animate-pulse [animation-delay:300ms]" />
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              pixelAudio.blip(isDark ? 620 : 420);
+              onToggleTheme();
+            }}
+            title={isDark ? "Switch to Archival Paper Mode" : "Switch to Charcoal Board Mode"}
+            aria-label="Toggle color theme"
+            className="p-2 border-2 border-px-border bg-px-surface text-px-ink hover:bg-px-alt shadow-px-sm cursor-pointer transition-colors"
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              pixelAudio.tick();
+              onOpenResume();
+            }}
+            className="hidden sm:inline-flex px-btn px-3 py-1.5 bg-px-ink text-px-bg font-mono text-xs font-bold uppercase tracking-wider cursor-pointer"
+          >
+            CV
+          </button>
+
+          {/* Mobile Menu Toggle */}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((o) => !o)}
+            aria-label="Toggle menu"
+            className="md:hidden p-2 border-2 border-px-border bg-px-surface text-px-ink shadow-px-sm cursor-pointer"
+          >
+            {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          </button>
         </div>
-
-        {/* 4. Divider */}
-        <div className="w-px h-5 bg-stroke mx-1 hidden sm:block" />
-
-        {/* 5. "Say hi" button */}
-        <button
-          onClick={handleSayHiClick}
-          className="relative text-xs sm:text-sm rounded-full px-3 sm:px-4 py-1.5 sm:py-2 group cursor-pointer"
-        >
-          {/* Gradient border behind on hover */}
-          <span className="absolute -inset-[2px] rounded-full accent-gradient opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-          <span className="relative flex items-center gap-1.5 bg-surface rounded-full backdrop-blur-md px-3 sm:px-3.5 py-1 text-text-primary font-medium">
-            <span>Say hi</span>
-            <span className="text-[13px] font-sans group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-200">
-              ↗
-            </span>
-          </span>
-        </button>
       </div>
-    </nav>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="md:hidden border-t-2 border-px-border bg-px-surface px-4 py-3 flex flex-col gap-1.5 font-mono text-xs">
+          {NAV_LINKS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => scrollTo(item.id)}
+              className="text-left px-3 py-2 border border-px-hairline hover:border-px-border hover:bg-px-alt text-px-ink font-semibold cursor-pointer"
+            >
+              {item.num}. {item.label}
+            </button>
+          ))}
+          <div className="flex items-center gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenResume();
+              }}
+              className="flex-1 py-2 border-2 border-px-border bg-px-ink text-px-bg font-bold uppercase cursor-pointer"
+            >
+              View CV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenPalette();
+              }}
+              className="flex-1 py-2 border-2 border-px-border bg-px-alt text-px-ink font-bold uppercase cursor-pointer"
+            >
+              Command
+            </button>
+          </div>
+        </div>
+      )}
+    </header>
   );
 };
 
+export default Navbar;

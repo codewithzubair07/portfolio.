@@ -1,210 +1,154 @@
-import React, { useState, useEffect, useRef } from "react";
-import gsap from "gsap";
-import { HlsVideo } from "./HlsVideo";
-import { ArrowRight, Mail, ChevronDown } from "lucide-react";
-
-const HLS_SOURCE =
-  "https://stream.mux.com/Aa02T7oM1wH5Mk5EEVDYhbZ1ChcdhRsS2m1NYyx4Ua1g.m3u8";
-
-const ROLES = [
-  "Full-Stack Dev",
-  "AI Agent Builder",
-  "Open-Source Contributor",
-  "RAG Systems Engineer",
-];
+import React from "react";
+import { ArrowUpRight, Code2, GitPullRequest, Trophy, Layers } from "lucide-react";
+import { PixelWorkbench } from "./PixelWorkbench";
+import { pixelAudio } from "../utils/pixelAudio";
 
 interface HeroProps {
+  isDark: boolean;
   onSeeWorks?: () => void;
   onReachOut?: () => void;
-  isLoading?: boolean;
+  onOpenResume?: () => void;
 }
 
+const HIGHLIGHTS = [
+  { icon: GitPullRequest, value: "168+", label: "Merged PRs" },
+  { icon: Code2, value: "102", label: "Repositories" },
+  { icon: Trophy, value: "Top 50", label: "MLH Midnight" },
+  { icon: Layers, value: "₹50K+", label: "OSS Bounties" },
+];
+
 export const Hero: React.FC<HeroProps> = ({
+  isDark,
   onSeeWorks,
   onReachOut,
-  isLoading = false,
+  onOpenResume,
 }) => {
-  const [roleIndex, setRoleIndex] = useState(0);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-
-  // Role cycle every 2.4s
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setRoleIndex((prev) => (prev + 1) % ROLES.length);
-    }, 2400);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  // GSAP Entrance
-  useEffect(() => {
-    if (isLoading) return;
-
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({
-        defaults: { ease: "power3.out" },
-      });
-
-      tl.fromTo(
-        ".name-reveal",
-        { opacity: 0, y: 40 },
-        { opacity: 1, y: 0, duration: 1.1, delay: 0.1 }
-      ).fromTo(
-        ".blur-in",
-        { opacity: 0, filter: "blur(8px)", y: 20 },
-        { opacity: 1, filter: "blur(0px)", y: 0, duration: 0.9, stagger: 0.08 },
-        0.25
-      );
-    }, containerRef);
-
-    return () => ctx.revert();
-  }, [isLoading]);
-
-  const handleScrollToWorks = () => {
-    if (onSeeWorks) {
-      onSeeWorks();
-    } else {
-      const el = document.getElementById("work");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
-    }
-  };
-
-  const handleReachOut = () => {
-    if (onReachOut) {
-      onReachOut();
-    } else {
-      const el = document.getElementById("contact");
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth" });
-      } else {
-        window.location.href = "mailto:qjuber066@gmail.com";
-      }
-    }
-  };
-
   return (
     <section
       id="hero"
-      ref={containerRef}
-      className="relative min-h-[100svh] w-full flex flex-col justify-between items-center overflow-hidden pt-28 md:pt-36 pb-8 px-6"
+      className="relative w-full pt-24 sm:pt-28 pb-14 md:pb-20 border-b-2 border-px-border bg-pixel-dots overflow-hidden"
     >
-      {/* Background HLS Video */}
-      <HlsVideo
-        src={HLS_SOURCE}
-        className="absolute inset-0 w-full h-full"
-        overlayClassName="bg-black/40"
-      />
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left Column: Clean Editorial Identity */}
+          <div className="lg:col-span-7 flex flex-col items-start">
+            {/* Availability Status Chip */}
+            <div className="inline-flex items-center gap-2 px-3 py-1 mb-6 border-2 border-px-border bg-px-surface shadow-px-sm font-mono text-[11px] font-semibold tracking-wider uppercase">
+              <span className="w-2 h-2 bg-px-ok inline-block animate-cursor-blink" />
+              <span className="text-px-ink">OPEN TO INTERNSHIPS &amp; FULL-STACK / AI ROLES</span>
+            </div>
 
-      {/* Atmospheric radial glow behind hero title */}
-      <div className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] md:w-[700px] h-[300px] bg-gradient-to-r from-[#89AACC]/15 via-[#4E85BF]/20 to-transparent blur-[120px] rounded-full z-[1]" />
+            {/* Tagline Prompt */}
+            <div className="font-mono text-xs sm:text-sm text-px-muted mb-2 flex items-center gap-1.5">
+              <span className="text-px-accent font-bold">~/</span>
+              <span>durgapur.in</span>
+              <span className="text-px-hairline">/</span>
+              <span className="text-px-ink font-semibold">whoami</span>
+            </div>
 
-      {/* Bottom fade: h-48 bg-gradient-to-t from-bg to-transparent */}
-      <div className="absolute bottom-0 left-0 right-0 h-48 bg-gradient-to-t from-bg via-bg/80 to-transparent pointer-events-none z-10" />
+            {/* Clean Crisp Pixel Headline */}
+            <h1 className="font-display font-bold text-4xl sm:text-5xl md:text-6xl leading-[1.02] tracking-tight text-px-ink uppercase mb-5">
+              MD JUBER
+              <span className="block text-px-accent mt-1">
+                QURAISHI
+                <span className="inline-block w-4 sm:w-5 h-[0.16em] bg-px-accent ml-2 align-baseline animate-cursor-blink" />
+              </span>
+            </h1>
 
-      {/* Hero Content (centered flex-1 container) */}
-      <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center max-w-4xl mx-auto select-none my-auto">
-        {/* Eyebrow Status Pill */}
-        <div className="blur-in inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-surface/80 border border-white/10 backdrop-blur-md mb-6 shadow-sm">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-          </span>
-          <span className="text-[11px] font-mono uppercase tracking-[0.22em] text-muted font-medium">
-            Full-Stack & AI Systems • 2026
-          </span>
-        </div>
+            {/* Crisp Bio Copy */}
+            <div className="border-l-4 border-px-accent pl-4 mb-8 max-w-xl">
+              <p className="text-base sm:text-lg text-px-muted leading-relaxed">
+                Software &amp; AI Engineer shipping{" "}
+                <span className="text-px-ink font-medium">autonomous agents</span>,{" "}
+                <span className="text-px-ink font-medium">RAG pipelines</span>, and{" "}
+                <span className="text-px-ink font-medium">open-source systems</span>{" "}
+                built to run reliably in production.
+              </p>
+            </div>
 
-        {/* Name */}
-        <h1 className="name-reveal text-5xl sm:text-7xl md:text-8xl lg:text-9xl font-display italic leading-[0.95] tracking-tight text-text-primary mb-5 drop-shadow-md">
-          Md Juber Quraishi
-        </h1>
+            {/* Action Buttons */}
+            <div className="flex flex-wrap items-center gap-3.5 mb-10">
+              <button
+                type="button"
+                onClick={() => {
+                  pixelAudio.blip(580);
+                  onSeeWorks?.();
+                }}
+                className="px-btn inline-flex items-center gap-2 bg-px-accent text-px-accent-ink px-5 py-3 font-mono text-xs sm:text-sm font-bold uppercase tracking-wider cursor-pointer"
+              >
+                <span>Explore Work</span>
+                <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
+              </button>
 
-        {/* Role line: "{role} based in Durgapur, India." */}
-        <div className="blur-in text-base md:text-xl text-muted font-light mb-4 flex items-center justify-center gap-2 flex-wrap">
-          <span
-            key={roleIndex}
-            className="font-display italic text-text-primary animate-role-fade-in inline-block text-lg md:text-2xl px-2.5 py-0.5 rounded-lg bg-surface/60 border border-white/10"
-          >
-            {ROLES[roleIndex]}
-          </span>
-          <span>based in Durgapur, India.</span>
-        </div>
+              <a
+                href="https://github.com/codewithzubair07"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => pixelAudio.tick()}
+                className="px-btn inline-flex items-center gap-2 bg-px-surface text-px-ink px-5 py-3 font-mono text-xs sm:text-sm font-bold uppercase tracking-wider"
+              >
+                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+                  />
+                </svg>
+                <span>GitHub</span>
+              </a>
 
-        {/* Description */}
-        <p className="blur-in text-sm md:text-base text-muted/90 max-w-xl mb-6 leading-relaxed font-light">
-          Crafting autonomous AI agents, production RAG pipelines, and high-performance
-          full-stack applications with 168+ merged open-source contributions.
-        </p>
+              <button
+                type="button"
+                onClick={() => {
+                  pixelAudio.tick();
+                  onOpenResume?.();
+                }}
+                className="px-btn inline-flex items-center gap-1.5 bg-px-alt text-px-ink px-4 py-3 font-mono text-xs sm:text-sm font-bold uppercase tracking-wider cursor-pointer"
+              >
+                <span>CV.PDF</span>
+              </button>
+            </div>
 
-        {/* Credibility Micro-Strip */}
-        <div className="blur-in flex flex-wrap items-center justify-center gap-2 md:gap-3 mb-8 text-[11px] md:text-xs text-text-primary/80 font-mono">
-          <button
-            onClick={() => {
-              const el = document.getElementById("opensource");
-              if (el) el.scrollIntoView({ behavior: "smooth" });
-            }}
-            className="px-3 py-1 rounded-full bg-surface/60 border border-stroke backdrop-blur-sm flex items-center gap-1.5 hover:border-text-primary/40 hover:bg-surface transition-all cursor-pointer"
-            title="View Open-Source Contributions"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-[#89AACC]" />
-            <span>168 Merged PRs</span>
-          </button>
-          <span className="px-3 py-1 rounded-full bg-surface/60 border border-stroke backdrop-blur-sm flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#4E85BF]" />
-            Top 50 MLH AI Hackathon
-          </span>
-          <span className="px-3 py-1 rounded-full bg-surface/60 border border-stroke backdrop-blur-sm flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            Stanford ML Specialization
-          </span>
-        </div>
-
-        {/* CTA Buttons */}
-        <div className="blur-in inline-flex items-center gap-4 flex-wrap justify-center">
-          {/* "Explore Projects": Solid button */}
-          <div className="relative group rounded-full p-[2px] transition-transform duration-300 hover:scale-105 shadow-lg shadow-black/40">
-            <div className="absolute -inset-0 rounded-full accent-gradient opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-            <button
-              onClick={handleScrollToWorks}
-              className="relative flex items-center gap-2 rounded-full text-sm font-medium px-7 py-3.5 bg-text-primary text-bg group-hover:bg-bg group-hover:text-text-primary transition-colors duration-300 cursor-pointer"
-            >
-              <span>Explore Projects</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-300" />
-            </button>
+            {/* Compact Telemetry Strip */}
+            <div className="w-full grid grid-cols-2 sm:grid-cols-4 border-2 border-px-border bg-px-surface shadow-px-sm">
+              {HIGHLIGHTS.map((item, idx) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.label}
+                    className={`p-3 sm:p-3.5 ${
+                      idx > 0 ? "border-t-2 sm:border-t-0 sm:border-l-2 border-px-border" : ""
+                    } ${idx === 1 ? "border-l-2 border-t-0" : ""} ${
+                      idx === 3 ? "border-l-2" : ""
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-px-muted mb-1">
+                      <span className="font-mono text-[10px] uppercase tracking-wider">
+                        {item.label}
+                      </span>
+                      <Icon className="w-3.5 h-3.5 text-px-accent" />
+                    </div>
+                    <div className="font-display font-bold text-lg sm:text-xl text-px-ink tabular-nums">
+                      {item.value}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          {/* "Get In Touch...": Outlined button */}
-          <div className="relative group rounded-full p-[2px] transition-transform duration-300 hover:scale-105">
-            <div className="absolute -inset-0 rounded-full accent-gradient opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-            <button
-              onClick={handleReachOut}
-              className="relative flex items-center gap-2 rounded-full text-sm font-medium px-7 py-3.5 border-2 border-stroke bg-bg/80 backdrop-blur-sm text-text-primary group-hover:border-transparent transition-all duration-300 cursor-pointer"
-            >
-              <Mail className="w-4 h-4 text-muted group-hover:text-text-primary transition-colors" />
-              <span>Get In Touch</span>
-            </button>
+          {/* Right Column: Interactive Pixel Workbench Diorama */}
+          <div className="lg:col-span-5">
+            <PixelWorkbench
+              isDark={isDark}
+              onSeeWorks={onSeeWorks}
+              onReachOut={onReachOut}
+            />
           </div>
         </div>
-      </div>
-
-      {/* Refined Scroll Indicator: Never overlaps, sits cleanly in the bottom layout flow */}
-      <div
-        onClick={handleScrollToWorks}
-        className="relative z-20 mt-8 mb-2 flex flex-col items-center cursor-pointer group select-none transition-opacity duration-300 hover:opacity-100 opacity-75"
-        role="button"
-        aria-label="Scroll down to projects"
-      >
-        <span className="text-[10px] text-muted group-hover:text-text-primary uppercase tracking-[0.25em] mb-2 font-mono transition-colors">
-          Scroll to explore
-        </span>
-
-        {/* Animated Pill Mouse */}
-        <div className="w-5 h-8 rounded-full border border-stroke group-hover:border-white/30 flex items-start justify-center p-1 transition-colors">
-          <div className="w-1 h-2 rounded-full accent-gradient animate-scroll-down" />
-        </div>
-
-        <ChevronDown className="w-3.5 h-3.5 text-muted group-hover:text-text-primary group-hover:translate-y-0.5 transition-all mt-1 opacity-60" />
       </div>
     </section>
   );
 };
+
+export default Hero;

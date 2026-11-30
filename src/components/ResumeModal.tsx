@@ -1,5 +1,4 @@
 import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
   Briefcase,
@@ -30,307 +29,259 @@ interface ResumeModalProps {
 }
 
 export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => {
+  if (!isOpen) return null;
+
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 md:p-8"
-        >
-          <motion.div
-            initial={{ scale: 0.95, opacity: 0, y: 20 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.95, opacity: 0, y: 20 }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-3xl bg-surface border border-stroke rounded-3xl p-6 md:p-10 shadow-2xl overflow-y-auto max-h-[90vh]"
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4 md:p-8"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="px-box w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+      >
+        {/* Pixel Window Title Bar */}
+        <div className="flex items-center justify-between px-4 py-2.5 border-b-2 border-px-border bg-px-alt font-mono text-xs font-bold shrink-0">
+          <span>CURRICULUM_VITAE.PDF</span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 border border-px-border bg-px-surface text-px-ink hover:bg-px-accent hover:text-px-accent-ink cursor-pointer"
+            aria-label="Close resume"
           >
-            {/* Close button */}
-            <button
-              onClick={onClose}
-              className="absolute top-6 right-6 w-10 h-10 rounded-full bg-bg border border-stroke text-muted hover:text-white flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-            {/* Header */}
-            <div className="border-b border-stroke pb-6 mb-8">
-              <span className="text-xs uppercase tracking-[0.25em] text-muted font-mono block mb-2">
-                Curriculum Vitae
+        <div className="p-6 md:p-8 overflow-y-auto">
+          {/* Header */}
+          <div className="border-b-2 border-px-hairline pb-6 mb-6">
+            <h2 className="font-display font-bold text-2xl sm:text-4xl text-px-ink uppercase mb-1">
+              Md Juber Quraishi
+            </h2>
+            <p className="font-mono text-xs sm:text-sm text-px-accent font-semibold">
+              Full-Stack &amp; AI Developer &bull; 168 Merged Open-Source PRs
+            </p>
+
+            <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-px-muted mt-4">
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5" />
+                Durgapur, West Bengal, India
               </span>
-              <h2 className="text-3xl md:text-5xl font-display italic text-text-primary mb-2">
-                Md Juber Quraishi
-              </h2>
-              <p className="text-sm text-text-primary/90 font-medium">
-                Full-Stack & AI Developer • 168 Merged Open-Source PRs
-              </p>
-
-              {/* Contact meta strip */}
-              <div className="flex flex-wrap items-center gap-4 text-xs text-muted mt-4">
-                <span className="flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5" />
-                  Durgapur, West Bengal, India
-                </span>
-                <span className="w-1 h-1 rounded-full bg-stroke hidden sm:inline-block" />
-                <a
-                  href="mailto:qjuber066@gmail.com"
-                  className="flex items-center gap-1.5 hover:text-white transition-colors"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  qjuber066@gmail.com
-                </a>
-                <span className="w-1 h-1 rounded-full bg-stroke hidden sm:inline-block" />
-                <a
-                  href="tel:+918637069862"
-                  className="flex items-center gap-1.5 hover:text-white transition-colors"
-                >
-                  <Phone className="w-3.5 h-3.5" />
-                  +91 8637069862
-                </a>
-                <span className="w-1 h-1 rounded-full bg-stroke hidden sm:inline-block" />
-                <a
-                  href="https://github.com/codewithzubair07"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 hover:text-white transition-colors"
-                >
-                  <GithubIcon className="w-3.5 h-3.5" />
-                  github.com/codewithzubair07
-                </a>
-              </div>
+              <a
+                href="mailto:qjuber066@gmail.com"
+                className="inline-flex items-center gap-1.5 hover:text-px-accent transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                qjuber066@gmail.com
+              </a>
+              <a
+                href="tel:+918637069862"
+                className="inline-flex items-center gap-1.5 hover:text-px-accent transition-colors"
+              >
+                <Phone className="w-3.5 h-3.5" />
+                +91 8637069862
+              </a>
+              <a
+                href="https://github.com/codewithzubair07"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 hover:text-px-accent transition-colors"
+              >
+                <GithubIcon className="w-3.5 h-3.5" />
+                github.com/codewithzubair07
+              </a>
             </div>
+          </div>
 
-            {/* Experience */}
-            <div className="mb-8">
-              <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted font-mono mb-4">
-                <Briefcase className="w-4 h-4 text-text-primary" />
-                <span>Experience</span>
-              </div>
-              <div className="space-y-4">
-                <div className="p-5 rounded-2xl bg-bg/60 border border-stroke/60">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
-                    <h4 className="text-base font-semibold text-text-primary">
-                      Open-Source Contributor • Drips Wave, GSSoC '26 & Bounty Programs
-                    </h4>
-                    <span className="text-xs font-mono text-muted">
-                      Feb 2026 — Oct 2026
-                    </span>
-                  </div>
-                  <ul className="text-xs text-muted space-y-1.5 list-disc list-inside leading-relaxed">
-                    <li>
-                      Merged 168 pull requests across 102 repositories (Web3, backend, and frontend), earning INR 50,000+ in bounties and grants.
-                    </li>
-                    <li>
-                      Delivered fixes end to end across Disciplr-backend, Stellarlend-frontend, Commitlabs-Frontend, Credence-Contracts, and InsightArena.
-                    </li>
-                    <li>
-                      Added OpenAPI/Swagger docs (nebgov), Rust mutation fuzzing (vero-audit-guard), and WebSocket auth hardening with rate-limit normalization (Xconfess).
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="p-5 rounded-2xl bg-bg/60 border border-stroke/60">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
-                    <h4 className="text-base font-semibold text-text-primary">
-                      Full Stack Web Development Intern • Ardent Software Services
-                    </h4>
-                    <span className="text-xs font-mono text-muted">
-                      Jun 2025 — Aug 2025
-                    </span>
-                  </div>
-                  <ul className="text-xs text-muted space-y-1.5 list-disc list-inside leading-relaxed">
-                    <li>
-                      Completed a 6-week full-stack internship on the MERN stack with official completion certificate.
-                    </li>
-                    <li>
-                      Built an Advanced Hotel Management System as a full-stack web app (MongoDB, Express, React, Node.js) with REST APIs, authentication, room booking, and admin dashboard (Live: grand-azure.onrender.com).
-                    </li>
-                  </ul>
-                </div>
-              </div>
+          {/* Experience */}
+          <div className="mb-7">
+            <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-px-muted font-bold mb-3">
+              <Briefcase className="w-4 h-4 text-px-accent" />
+              <span>Experience</span>
             </div>
-
-            {/* Education */}
-            <div className="mb-8">
-              <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted font-mono mb-4">
-                <GraduationCap className="w-4 h-4 text-text-primary" />
-                <span>Education</span>
-              </div>
-              <div className="p-4 rounded-2xl bg-bg/60 border border-stroke/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h4 className="text-sm font-semibold text-text-primary">
-                    Bachelor of Computer Applications (BCA)
+            <div className="space-y-4">
+              <div className="p-4 border-2 border-px-hairline bg-px-bg">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
+                  <h4 className="font-mono text-sm font-bold text-px-ink">
+                    Open-Source Contributor &bull; Drips Wave, GSSoC &apos;26 &amp; Bounty Programs
                   </h4>
-                  <p className="text-xs text-muted">
-                    Dr. B. C. Roy Engineering College, Durgapur, India
-                  </p>
+                  <span className="font-mono text-xs text-px-muted">
+                    Feb 2026 — Oct 2026
+                  </span>
                 </div>
-                <span className="text-xs font-mono text-muted">
-                  2023 — 2027
-                </span>
+                <ul className="text-xs text-px-muted space-y-1.5 list-disc list-inside leading-relaxed">
+                  <li>
+                    Merged 168 pull requests across 102 repositories (Web3, backend, and frontend), earning INR 50,000+ in bounties and grants.
+                  </li>
+                  <li>
+                    Delivered fixes end to end across Disciplr-backend, Stellarlend-frontend, Commitlabs-Frontend, Credence-Contracts, and InsightArena.
+                  </li>
+                  <li>
+                    Added OpenAPI/Swagger docs (nebgov), Rust mutation fuzzing (vero-audit-guard), and WebSocket auth hardening with rate-limit normalization (Xconfess).
+                  </li>
+                </ul>
+              </div>
+
+              <div className="p-4 border-2 border-px-hairline bg-px-bg">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
+                  <h4 className="font-mono text-sm font-bold text-px-ink">
+                    Full Stack Web Development Intern &bull; Ardent Software Services
+                  </h4>
+                  <span className="font-mono text-xs text-px-muted">
+                    Jun 2025 — Aug 2025
+                  </span>
+                </div>
+                <ul className="text-xs text-px-muted space-y-1.5 list-disc list-inside leading-relaxed">
+                  <li>
+                    Completed a 6-week full-stack internship on the MERN stack with official completion certificate.
+                  </li>
+                  <li>
+                    Built an Advanced Hotel Management System (MongoDB, Express, React, Node.js) with REST APIs, authentication, room booking, and admin dashboard (Live: grand-azure.onrender.com).
+                  </li>
+                </ul>
               </div>
             </div>
+          </div>
 
-            {/* Certifications & Achievements */}
-            <div className="mb-8">
-              <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted font-mono mb-4">
-                <Award className="w-4 h-4 text-text-primary" />
-                <span>Certifications & Achievements</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-2xl bg-bg/60 border border-stroke/60">
-                  <span className="text-xs font-semibold text-text-primary block mb-1">
-                    MLH Midnight Hackathon — Top 50
-                  </span>
-                  <span className="text-[11px] text-muted leading-relaxed block">
-                    Placed in top 50 in global AI track with ProofLend (Zero-Knowledge conversational AI).
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-bg/60 border border-stroke/60">
-                  <span className="text-xs font-semibold text-text-primary block mb-1">
-                    Machine Learning Specialization
-                  </span>
-                  <span className="text-[11px] text-muted leading-relaxed block">
-                    DeepLearning.AI & Stanford Online (Supervised, Advanced, Unsupervised & RL), Sept 2026.
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-bg/60 border border-stroke/60">
-                  <span className="text-xs font-semibold text-text-primary block mb-1">
-                    Google Cloud Gen AI Academy APAC 2026
-                  </span>
-                  <span className="text-[11px] text-muted leading-relaxed block">
-                    Cohort 3 (Hack2Skill): Deployed AI data agent using ADK, Gemini, BigQuery MCP, Cloud Run.
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-bg/60 border border-stroke/60">
-                  <span className="text-xs font-semibold text-text-primary block mb-1">
-                    Workshop Lead & Google Build with AI
-                  </span>
-                  <span className="text-[11px] text-muted leading-relaxed block">
-                    Led virtual workshop on AI integration with 50+ participants; Build with AI Bootcamp Kolkata.
-                  </span>
-                </div>
-              </div>
+          {/* Education */}
+          <div className="mb-7">
+            <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-px-muted font-bold mb-3">
+              <GraduationCap className="w-4 h-4 text-px-accent" />
+              <span>Education</span>
             </div>
-
-            {/* Technical Skills */}
-            <div className="mb-8">
-              <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted font-mono mb-3">
-                <Code2 className="w-4 h-4 text-text-primary" />
-                <span>Technical Skills</span>
+            <div className="p-4 border-2 border-px-hairline bg-px-bg flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="font-mono text-sm font-bold text-px-ink">
+                  Bachelor of Computer Applications (BCA)
+                </h4>
+                <p className="text-xs text-px-muted mt-0.5">
+                  Dr. B. C. Roy Engineering College, Durgapur, India
+                </p>
               </div>
-              <div className="space-y-3">
-                <div>
-                  <span className="text-[11px] uppercase tracking-wider text-muted font-mono block mb-1.5">
-                    Languages
+              <span className="font-mono text-xs text-px-muted">2023 — 2027</span>
+            </div>
+          </div>
+
+          {/* Certifications & Achievements */}
+          <div className="mb-7">
+            <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-px-muted font-bold mb-3">
+              <Award className="w-4 h-4 text-px-accent" />
+              <span>Certifications &amp; Achievements</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[
+                {
+                  title: "MLH Midnight Hackathon — Top 50",
+                  desc: "Placed in top 50 in global AI track with ProofLend (Zero-Knowledge conversational AI).",
+                },
+                {
+                  title: "Machine Learning Specialization",
+                  desc: "DeepLearning.AI & Stanford Online (Supervised, Advanced, Unsupervised & RL), Sept 2026.",
+                },
+                {
+                  title: "Google Cloud Gen AI Academy APAC 2026",
+                  desc: "Cohort 3 (Hack2Skill): Deployed AI data agent using ADK, Gemini, BigQuery MCP, Cloud Run.",
+                },
+                {
+                  title: "Workshop Lead & Google Build with AI",
+                  desc: "Led virtual workshop on AI integration with 50+ participants; Build with AI Bootcamp Kolkata.",
+                },
+              ].map((cert) => (
+                <div key={cert.title} className="p-3.5 border-2 border-px-hairline bg-px-bg">
+                  <span className="font-mono text-xs font-bold text-px-ink block mb-1">
+                    {cert.title}
+                  </span>
+                  <span className="text-[11px] text-px-muted leading-relaxed block">
+                    {cert.desc}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Technical Skills */}
+          <div className="mb-7">
+            <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-px-muted font-bold mb-3">
+              <Code2 className="w-4 h-4 text-px-accent" />
+              <span>Technical Skills</span>
+            </div>
+            <div className="space-y-3 font-mono">
+              {[
+                {
+                  group: "Languages",
+                  items: ["Python", "JavaScript", "TypeScript", "Rust (basic)", "SQL", "HTML/CSS"],
+                },
+                {
+                  group: "AI / Agent Stack",
+                  items: ["LLMs", "Gemini", "RAG", "ChromaDB", "ADK", "MCP", "ElevenLabs", "Groq", "Llama 3"],
+                },
+                {
+                  group: "Frameworks & Tools",
+                  items: [
+                    "React",
+                    "Next.js",
+                    "Node.js",
+                    "Express",
+                    "FastAPI",
+                    "REST APIs",
+                    "MongoDB",
+                    "SQLite",
+                    "Docker",
+                    "Google Cloud",
+                    "Selenium",
+                    "Git & GitHub",
+                    "WSL2/Linux",
+                  ],
+                },
+              ].map((row) => (
+                <div key={row.group}>
+                  <span className="text-[10px] uppercase tracking-wider text-px-muted block mb-1.5">
+                    {row.group}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
-                    {[
-                      "Python",
-                      "JavaScript",
-                      "TypeScript",
-                      "Rust (basic)",
-                      "SQL",
-                      "HTML/CSS",
-                    ].map((s) => (
+                    {row.items.map((s) => (
                       <span
                         key={s}
-                        className="text-xs bg-bg px-3 py-1 rounded-full border border-stroke text-text-primary/90"
+                        className="text-[11px] bg-px-bg px-2.5 py-0.5 border border-px-border text-px-ink"
                       >
                         {s}
                       </span>
                     ))}
                   </div>
                 </div>
-
-                <div>
-                  <span className="text-[11px] uppercase tracking-wider text-muted font-mono block mb-1.5">
-                    AI / Agent Stack
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      "LLMs",
-                      "Gemini",
-                      "RAG",
-                      "ChromaDB",
-                      "ADK",
-                      "MCP",
-                      "ElevenLabs",
-                      "Groq",
-                      "Llama 3",
-                    ].map((s) => (
-                      <span
-                        key={s}
-                        className="text-xs bg-bg px-3 py-1 rounded-full border border-stroke text-text-primary/90"
-                      >
-                        {s}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <span className="text-[11px] uppercase tracking-wider text-muted font-mono block mb-1.5">
-                    Frameworks & Tools
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      "React",
-                      "Next.js",
-                      "Node.js",
-                      "Express",
-                      "FastAPI",
-                      "REST APIs",
-                      "GSAP",
-                      "MongoDB",
-                      "SQLite",
-                      "Docker",
-                      "Google Cloud (Cloud Run, BigQuery)",
-                      "Selenium",
-                      "Git & GitHub",
-                      "WSL2/Linux",
-                    ].map((s) => (
-                      <span
-                        key={s}
-                        className="text-xs bg-bg px-3 py-1 rounded-full border border-stroke text-text-primary/90"
-                      >
-                        {s}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
+              ))}
             </div>
+          </div>
 
-            {/* Actions */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-stroke">
-              <div className="text-xs text-muted text-center sm:text-left">
-                Open to internships, freelance projects, and remote roles.
-              </div>
-              <div className="flex items-center gap-3">
-                <a
-                  href="https://github.com/codewithzubair07"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface border border-stroke text-text-primary text-xs uppercase tracking-wider font-semibold hover:border-text-primary transition-all"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>GitHub</span>
-                </a>
-                <a
-                  href="mailto:qjuber066@gmail.com?subject=Opportunity%20Discussion%20with%20Md%20Juber%20Quraishi"
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-text-primary text-bg text-xs uppercase tracking-wider font-semibold hover:opacity-90 transition-opacity"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  <span>Contact Juber</span>
-                </a>
-              </div>
+          {/* Modal Footer Actions */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-5 border-t-2 border-px-hairline">
+            <span className="font-mono text-xs text-px-muted">
+              Open to internships &amp; remote roles.
+            </span>
+            <div className="flex items-center gap-3">
+              <a
+                href="https://github.com/codewithzubair07"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-btn inline-flex items-center gap-2 px-4 py-2 bg-px-surface text-px-ink font-mono text-xs font-bold uppercase"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>GitHub</span>
+              </a>
+              <a
+                href="mailto:qjuber066@gmail.com?subject=Opportunity%20Discussion%20with%20Md%20Juber%20Quraishi"
+                className="px-btn inline-flex items-center gap-2 px-4 py-2 bg-px-accent text-px-accent-ink font-mono text-xs font-bold uppercase"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>Contact Juber</span>
+              </a>
             </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };
+
+export default ResumeModal;

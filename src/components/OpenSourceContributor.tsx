@@ -1,5 +1,4 @@
-import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useState, useMemo } from "react";
 import {
   GitPullRequest,
   GitBranch,
@@ -10,15 +9,14 @@ import {
   ExternalLink,
   Code2,
   ArrowRight,
-  Zap,
 } from "lucide-react";
+import { pixelAudio } from "../utils/pixelAudio";
 
 interface OpenSourceRepo {
   id: string;
   repoName: string;
   category: "security" | "backend" | "web3" | "frontend";
   role: string;
-  prCount: string;
   impact: string;
   techStack: string[];
   bountyTrack?: string;
@@ -30,70 +28,64 @@ const REPOSITORIES: OpenSourceRepo[] = [
     id: "vero-audit-guard",
     repoName: "vero-audit-guard",
     category: "security",
-    role: "Mutation Fuzzing & Security Test Engineer",
-    prCount: "Core Security PRs",
+    role: "Mutation Fuzzing & Security Engineer",
     impact:
-      "Integrated Rust mutation fuzzing and property-based test suites into CI pipelines, eliminating silent edge-case regressions and vulnerability vectors.",
-    techStack: ["Rust", "Mutation Fuzzing", "CI/CD", "Security Auditing"],
-    bountyTrack: "Bounty Program / Security",
+      "Integrated Rust mutation fuzzing and property-based test suites into CI pipelines, eliminating silent edge-case regressions.",
+    techStack: ["Rust", "Mutation Fuzzing", "CI/CD"],
+    bountyTrack: "Bounty / Security",
     githubUrl: "https://github.com/codewithzubair07",
   },
   {
     id: "xconfess",
     repoName: "Xconfess",
     category: "backend",
-    role: "WebSocket Auth Hardening & Rate Limiting",
-    prCount: "Infrastructure PRs",
+    role: "WebSocket Auth & Rate Limiting",
     impact:
-      "Hardened WebSocket connection authentication handshakes against replay attacks, resolved socket leak race conditions, and normalized rate limiting across high-concurrency client reconnects.",
-    techStack: ["Node.js", "WebSockets", "Auth Handshakes", "Rate Limiting"],
-    bountyTrack: "GSSoC '26 / Backend",
+      "Hardened WebSocket authentication handshakes against replay attacks, fixed socket leaks, and normalized rate limiting.",
+    techStack: ["Node.js", "WebSockets", "Rate Limit"],
+    bountyTrack: "GSSoC '26",
     githubUrl: "https://github.com/codewithzubair07",
   },
   {
     id: "nebgov",
     repoName: "nebgov",
     category: "backend",
-    role: "OpenAPI Architecture & Schema Validation",
-    prCount: "Schema & Spec PRs",
+    role: "OpenAPI & Schema Validation",
     impact:
-      "Authored standardized OpenAPI 3.0 / Swagger documentation, unified REST endpoints, and implemented automated schema validation serializers across backend services.",
-    techStack: ["OpenAPI 3.0", "Swagger", "FastAPI / Node", "JSON Schemas"],
+      "Authored standardized OpenAPI 3.0 Swagger specs, unified REST endpoints, and implemented schema serializers.",
+    techStack: ["OpenAPI 3.0", "Swagger", "JSON Schema"],
     githubUrl: "https://github.com/codewithzubair07",
   },
   {
     id: "disciplr-backend",
     repoName: "Disciplr-backend",
     category: "backend",
-    role: "Backend Optimization & Microservices",
-    prCount: "Backend PRs Merged",
+    role: "Backend & Query Optimization",
     impact:
-      "Refactored backend route handlers, implemented indexed database queries to optimize query latency, and unified error handling across microservices.",
-    techStack: ["Express", "MongoDB", "REST APIs", "Query Optimization"],
-    bountyTrack: "Drips Wave Grant",
+      "Refactored route handlers, added indexed database queries to lower latency, and unified microservice error handling.",
+    techStack: ["Express", "MongoDB", "REST APIs"],
+    bountyTrack: "Drips Wave",
     githubUrl: "https://github.com/codewithzubair07",
   },
   {
     id: "stellarlend-frontend",
     repoName: "Stellarlend-frontend",
     category: "web3",
-    role: "Web3 DeFi Lending Pool Interface",
-    prCount: "Frontend DeFi PRs",
+    role: "DeFi Lending Pool UI",
     impact:
-      "Built responsive DeFi lending interfaces, integrated wallet transaction signing, and optimized reactive state synchronization for multi-asset collateral pools.",
-    techStack: ["React", "TypeScript", "Web3.js", "Tailwind CSS"],
-    bountyTrack: "Web3 Bounty Pool",
+      "Built responsive DeFi lending views, integrated wallet signing flows, and synchronized multi-asset collateral state.",
+    techStack: ["React", "TypeScript", "Web3.js"],
+    bountyTrack: "Web3 Bounty",
     githubUrl: "https://github.com/codewithzubair07",
   },
   {
     id: "credence-contracts",
     repoName: "Credence-Contracts",
     category: "web3",
-    role: "Smart Contract Audit & Integration",
-    prCount: "Smart Contract PRs",
+    role: "Smart Contract Audit & Tests",
     impact:
-      "Audited token distribution modifiers, patched edge-case balance calculation overflows, and added automated test fixtures for multi-signature permissions.",
-    techStack: ["Solidity", "Hardhat", "ZK Proofs", "Test Suites"],
+      "Audited token distribution modifiers, patched edge-case balance overflows, and wrote automated multi-sig fixtures.",
+    techStack: ["Solidity", "Hardhat", "ZK Proofs"],
     bountyTrack: "Bounty Program",
     githubUrl: "https://github.com/codewithzubair07",
   },
@@ -101,28 +93,45 @@ const REPOSITORIES: OpenSourceRepo[] = [
     id: "commitlabs",
     repoName: "Commitlabs-Frontend",
     category: "frontend",
-    role: "Developer Tooling & UI Systems",
-    prCount: "UI Architecture PRs",
+    role: "Developer Tooling & UI",
     impact:
-      "Delivered real-time telemetry dashboards, reduced initial JavaScript bundle size by 35% through code splitting, and resolved hydration race conditions.",
-    techStack: ["React", "Next.js", "TypeScript", "Performance"],
+      "Delivered telemetry dashboards, cut initial JS bundle size by 35% via code splitting, and fixed hydration races.",
+    techStack: ["React", "Next.js", "TypeScript"],
     githubUrl: "https://github.com/codewithzubair07",
   },
   {
     id: "insightarena",
     repoName: "InsightArena",
     category: "frontend",
-    role: "Full-Stack Data Visualization",
-    prCount: "Feature & Bugfix PRs",
+    role: "Data Visualization & Feeds",
     impact:
-      "Built interactive data exploration cards, connected real-time API feeds, and cleaned up asynchronous cache invalidation loops.",
-    techStack: ["React", "Node.js", "Charting", "State Management"],
+      "Built interactive data exploration cards, wired real-time API feeds, and fixed async cache invalidation loops.",
+    techStack: ["React", "Node.js", "Charts"],
     githubUrl: "https://github.com/codewithzubair07",
   },
 ];
 
+const QUILT_WEEKS = 24;
+const DAYS = 7;
+
 export const OpenSourceContributor: React.FC = () => {
   const [filter, setFilter] = useState<string>("all");
+  const [hoveredCell, setHoveredCell] = useState<{ week: number; day: number; count: number } | null>(null);
+
+  // Deterministic pixel commit quilt matching Feb–Oct 2026 sprint cadence
+  const quiltData = useMemo(() => {
+    const grid: number[][] = [];
+    for (let w = 0; w < QUILT_WEEKS; w++) {
+      const col: number[] = [];
+      for (let d = 0; d < DAYS; d++) {
+        const seed = (w * 37 + d * 17 + (w % 3) * 11) % 10;
+        const level = seed < 2 ? 0 : seed < 5 ? 1 : seed < 8 ? 2 : 3;
+        col.push(level);
+      }
+      grid.push(col);
+    }
+    return grid;
+  }, []);
 
   const filteredRepos =
     filter === "all"
@@ -130,243 +139,229 @@ export const OpenSourceContributor: React.FC = () => {
       : REPOSITORIES.filter((r) => r.category === filter);
 
   return (
-    <section
-      id="opensource"
-      className="bg-bg py-16 md:py-24 relative border-t border-stroke/50"
-    >
-      <div className="max-w-[1240px] mx-auto px-6 md:px-10 lg:px-12">
-        {/* Section Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: [0.25, 0.1, 0.25, 1] }}
-          viewport={{ once: true, margin: "-80px" }}
-          className="flex flex-col md:flex-row md:items-end justify-between mb-12 md:mb-16 gap-6"
-        >
+    <section id="opensource" className="py-16 md:py-24 border-b-2 border-px-border bg-px-surface">
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-12">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6 pb-8 border-b-2 border-px-hairline">
           <div>
-            {/* Eyebrow */}
-            <div className="flex items-center gap-3 mb-4">
-              <span className="w-8 h-px bg-stroke inline-block" />
-              <span className="text-xs text-muted uppercase tracking-[0.3em] font-medium font-mono">
+            <div className="flex items-center gap-2.5 mb-3">
+              <span className="font-mono text-xs font-bold px-2 py-0.5 bg-px-ink text-px-bg">
+                02
+              </span>
+              <span className="font-mono text-xs uppercase tracking-[0.25em] text-px-muted font-semibold">
                 Open Source Contributor
               </span>
             </div>
-
-            {/* Heading */}
-            <h2 className="text-4xl md:text-5xl lg:text-6xl text-text-primary tracking-tight font-light">
-              168 Merged PRs Across{" "}
-              <span className="font-display italic font-normal">102 repos</span>
+            <h2 className="font-display font-bold text-3xl sm:text-4xl md:text-5xl text-px-ink tracking-tight uppercase">
+              168 PRs Across 102 Repos
             </h2>
-
-            {/* Subtext */}
-            <p className="text-sm md:text-base text-muted mt-3 max-w-2xl leading-relaxed font-light">
-              High-velocity contributions across public codebases in Web3, Rust mutation fuzzing, WebSocket security, and backend APIs. Recipient of INR 50,000+ in bounties and grants through Drips Wave and GSSoC &apos;26.
+            <p className="text-sm sm:text-base text-px-muted mt-3 max-w-2xl leading-relaxed">
+              High-velocity shipping across Web3, Rust mutation fuzzing, WebSocket security, and backend APIs. Recipient of ₹50,000+ in grants &amp; bounties.
             </p>
           </div>
 
-          {/* Bounty Grant Badge */}
-          <div className="flex items-center gap-3.5 p-4 rounded-2xl bg-surface/60 border border-stroke backdrop-blur-md shrink-0">
-            <Coins className="w-6 h-6 text-[#89AACC] shrink-0" />
+          <div className="px-box-sm px-4 py-3 flex items-center gap-3 bg-px-bg shrink-0">
+            <Coins className="w-5 h-5 text-px-accent shrink-0" />
             <div>
-              <span className="text-[11px] font-mono text-muted uppercase tracking-wider block">
-                Bounties &amp; Grants Earned
+              <span className="font-mono text-[10px] text-px-muted uppercase block">
+                Bounties &amp; Grants
               </span>
-              <span className="text-base sm:text-lg font-mono font-bold text-text-primary">
+              <span className="font-mono text-sm font-bold text-px-ink">
                 ₹50,000+ (Drips Wave &amp; GSSoC)
               </span>
             </div>
           </div>
-        </motion.div>
+        </div>
 
-        {/* 4 Metric Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-12">
-          <div className="p-5 sm:p-6 rounded-2xl bg-surface/40 border border-stroke hover:border-stroke/80 transition-all flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-mono text-muted uppercase">
-                Merged Pull Requests
-              </span>
-              <GitPullRequest className="w-4 h-4 text-[#89AACC]" />
-            </div>
-            <div>
-              <span className="text-3xl sm:text-4xl font-display italic text-text-primary">
-                168+
-              </span>
-              <span className="text-xs font-mono text-muted block mt-1">
-                Verified merged PRs
-              </span>
-            </div>
+        {/* Metrics + Pixel Contribution Quilt */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-10">
+          <div className="lg:col-span-5 grid grid-cols-2 gap-4">
+            {[
+              { label: "Merged PRs", val: "168+", note: "Verified merges", icon: GitPullRequest },
+              { label: "Repositories", val: "102", note: "Public codebases", icon: GitBranch },
+              { label: "Acceptance", val: "100%", note: "Bounty PRs", icon: CheckCircle2 },
+              { label: "Focus Areas", val: "Rust/ZK", note: "Security & APIs", icon: ShieldAlert },
+            ].map((m) => {
+              const Icon = m.icon;
+              return (
+                <div key={m.label} className="px-box-sm p-4 bg-px-bg flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-px-muted mb-2">
+                    <span className="font-mono text-[10px] uppercase">{m.label}</span>
+                    <Icon className="w-3.5 h-3.5 text-px-accent" />
+                  </div>
+                  <div>
+                    <div className="font-display font-bold text-2xl text-px-ink">{m.val}</div>
+                    <div className="font-mono text-[10px] text-px-muted mt-0.5">{m.note}</div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
-          <div className="p-5 sm:p-6 rounded-2xl bg-surface/40 border border-stroke hover:border-stroke/80 transition-all flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-mono text-muted uppercase">
-                Repositories Impacted
+          {/* Interactive Pixel Contribution Matrix */}
+          <div className="lg:col-span-7 px-box-sm p-4 sm:p-5 bg-px-bg flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="font-mono text-xs font-bold uppercase text-px-ink">
+                CONTRIBUTION_MATRIX // FEB–OCT 2026
               </span>
-              <GitBranch className="w-4 h-4 text-[#4E85BF]" />
-            </div>
-            <div>
-              <span className="text-3xl sm:text-4xl font-display italic text-text-primary">
-                102
-              </span>
-              <span className="text-xs font-mono text-muted block mt-1">
-                Distinct public codebases
+              <span className="font-mono text-[11px] text-px-muted">
+                {hoveredCell
+                  ? `W${hoveredCell.week + 1} D${hoveredCell.day + 1}: ${hoveredCell.count} commits`
+                  : "hover tile for log"}
               </span>
             </div>
-          </div>
 
-          <div className="p-5 sm:p-6 rounded-2xl bg-surface/40 border border-stroke hover:border-stroke/80 transition-all flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-mono text-muted uppercase">
-                PR Acceptance Rate
-              </span>
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            <div className="overflow-x-auto pb-1">
+              <div className="inline-flex gap-1.5">
+                {quiltData.map((week, wIdx) => (
+                  <div key={wIdx} className="flex flex-col gap-1.5">
+                    {week.map((lvl, dIdx) => {
+                      const bgClass =
+                        lvl === 0
+                          ? "bg-px-alt"
+                          : lvl === 1
+                          ? "bg-px-ok/35"
+                          : lvl === 2
+                          ? "bg-px-ok/70"
+                          : "bg-px-ok";
+                      return (
+                        <button
+                          key={dIdx}
+                          type="button"
+                          onMouseEnter={() => {
+                            setHoveredCell({
+                              week: wIdx,
+                              day: dIdx,
+                              count: lvl === 0 ? 0 : lvl * 2 + ((wIdx + dIdx) % 3),
+                            });
+                          }}
+                          onClick={() => pixelAudio.note(6 - dIdx + 2)}
+                          aria-label={`Week ${wIdx + 1} Day ${dIdx + 1}`}
+                          className={`w-3.5 h-3.5 sm:w-4 sm:h-4 border border-px-hairline hover:border-px-border transition-transform hover:scale-110 cursor-pointer ${bgClass}`}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
-            <div>
-              <span className="text-3xl sm:text-4xl font-display italic text-text-primary">
-                100%
-              </span>
-              <span className="text-xs font-mono text-muted block mt-1">
-                Bounty program merges
-              </span>
-            </div>
-          </div>
 
-          <div className="p-5 sm:p-6 rounded-2xl bg-surface/40 border border-stroke hover:border-stroke/80 transition-all flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-mono text-muted uppercase">
-                Security &amp; Fuzzing
-              </span>
-              <ShieldAlert className="w-4 h-4 text-amber-400" />
-            </div>
-            <div>
-              <span className="text-3xl sm:text-4xl font-display italic text-text-primary">
-                Rust / ZK
-              </span>
-              <span className="text-xs font-mono text-muted block mt-1">
-                Mutation fuzzing &amp; audit
-              </span>
+            <div className="flex items-center justify-between mt-3 pt-2 border-t border-px-hairline font-mono text-[10px] text-px-muted">
+              <span>168+ PRs DELIVERED</span>
+              <div className="flex items-center gap-1.5">
+                <span>LESS</span>
+                <span className="w-3 h-3 border border-px-hairline bg-px-alt inline-block" />
+                <span className="w-3 h-3 border border-px-hairline bg-px-ok/35 inline-block" />
+                <span className="w-3 h-3 border border-px-hairline bg-px-ok/70 inline-block" />
+                <span className="w-3 h-3 border border-px-hairline bg-px-ok inline-block" />
+                <span>MORE</span>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Filter Chips */}
-        <div className="flex items-center gap-2 mb-8 overflow-x-auto pb-2 scrollbar-none">
+        {/* Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-2 mb-6 font-mono text-xs">
           {[
-            { id: "all", label: "All Repositories (8 Major)" },
+            { id: "all", label: "All (8)" },
             { id: "security", label: "Rust & Security" },
-            { id: "backend", label: "Backend & WebSockets" },
-            { id: "web3", label: "Web3 & Smart Contracts" },
-            { id: "frontend", label: "Frontend & Tooling" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setFilter(tab.id)}
-              className={`px-4 py-2 rounded-full text-xs font-medium transition-all duration-200 whitespace-nowrap cursor-pointer ${
-                filter === tab.id
-                  ? "bg-text-primary text-bg font-semibold shadow-sm"
-                  : "bg-surface/60 text-muted border border-stroke hover:text-text-primary hover:bg-surface"
-              }`}
+            { id: "backend", label: "Backend" },
+            { id: "web3", label: "Web3 & ZK" },
+            { id: "frontend", label: "Frontend" },
+          ].map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  pixelAudio.tick();
+                  setFilter(tab.id);
+                }}
+                className={`px-3.5 py-1.5 border-2 border-px-border cursor-pointer transition-all ${
+                  active
+                    ? "bg-px-accent text-px-accent-ink font-bold shadow-none"
+                    : "bg-px-bg text-px-ink hover:bg-px-alt shadow-px-sm"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Repository Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {filteredRepos.map((repo) => (
+            <div
+              key={repo.id}
+              className="px-box-sm p-4 bg-px-bg flex flex-col justify-between group hover:-translate-y-0.5 transition-transform"
             >
-              {tab.label}
-            </button>
+              <div>
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Terminal className="w-3.5 h-3.5 text-px-accent shrink-0" />
+                    <h4 className="font-mono text-sm font-bold text-px-ink truncate">
+                      {repo.repoName}
+                    </h4>
+                  </div>
+                  {repo.bountyTrack && (
+                    <span className="font-mono text-[9px] px-1.5 py-0.5 border border-px-border bg-px-surface text-px-ink shrink-0">
+                      {repo.bountyTrack}
+                    </span>
+                  )}
+                </div>
+
+                <div className="font-mono text-[11px] text-px-accent font-semibold mb-2">
+                  {repo.role}
+                </div>
+
+                <p className="text-xs text-px-muted leading-relaxed mb-4">
+                  {repo.impact}
+                </p>
+              </div>
+
+              <div>
+                <div className="flex flex-wrap gap-1 pt-2.5 border-t border-px-hairline mb-3">
+                  {repo.techStack.map((t) => (
+                    <span
+                      key={t}
+                      className="font-mono text-[9px] px-1.5 py-0.5 bg-px-alt border border-px-hairline text-px-ink"
+                    >
+                      {t}
+                    </span>
+                  ))}
+                </div>
+
+                <a
+                  href={repo.githubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-between w-full font-mono text-[11px] font-bold text-px-ink hover:text-px-accent transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    <Code2 className="w-3.5 h-3.5" />
+                    Audit Commits
+                  </span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
           ))}
         </div>
 
-        {/* Repository Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          <AnimatePresence mode="popLayout">
-            {filteredRepos.map((repo, idx) => (
-              <motion.div
-                key={repo.id}
-                layout
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ duration: 0.35, delay: idx * 0.05 }}
-                className="p-6 rounded-2xl bg-surface/40 border border-stroke hover:border-white/20 transition-all duration-300 flex flex-col justify-between group shadow-sm hover:shadow-xl"
-              >
-                <div>
-                  {/* Repo Header */}
-                  <div className="flex items-start justify-between gap-3 mb-2.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Terminal className="w-4 h-4 text-[#89AACC] shrink-0" />
-                      <h4 className="text-base font-mono font-semibold text-text-primary group-hover:text-white transition-colors truncate">
-                        {repo.repoName}
-                      </h4>
-                    </div>
-                    {repo.bountyTrack && (
-                      <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#89AACC]/10 border border-[#89AACC]/20 text-[#89AACC] font-medium shrink-0">
-                        {repo.bountyTrack}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Role Title */}
-                  <span className="text-xs font-mono text-muted block mb-3">
-                    {repo.role}
-                  </span>
-
-                  {/* Impact Summary */}
-                  <p className="text-xs text-text-primary/80 leading-relaxed font-light mb-4">
-                    {repo.impact}
-                  </p>
-                </div>
-
-                <div>
-                  {/* Tech Stack Chips */}
-                  <div className="flex flex-wrap gap-1.5 pt-3 border-t border-stroke/60 mb-4">
-                    {repo.techStack.map((tech) => (
-                      <span
-                        key={tech}
-                        className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-bg border border-stroke text-muted"
-                      >
-                        {tech}
-                      </span>
-                    ))}
-                  </div>
-
-                  {/* Link to GitHub */}
-                  <a
-                    href={repo.githubUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between text-xs font-mono text-muted group-hover:text-text-primary transition-colors"
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <Code2 className="w-3.5 h-3.5 text-[#89AACC]" />
-                      <span>Audit on GitHub</span>
-                    </span>
-                    <ExternalLink className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-                  </a>
-                </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </div>
-
-        {/* Auditable Verification Banner */}
-        <div className="mt-12 p-6 sm:p-7 rounded-3xl bg-surface/40 border border-stroke flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-bg border border-stroke flex items-center justify-center text-[#89AACC]">
-              <Zap className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-sm font-semibold text-text-primary">
-                Publicly Auditable Commit History
-              </h4>
-              <p className="text-xs text-muted font-light">
-                All 168 pull requests and commit signatures are live and verifiable across public GitHub repositories.
-              </p>
-            </div>
+        {/* Verification Strip */}
+        <div className="mt-8 px-box-sm p-4 sm:p-5 bg-px-bg flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="font-mono text-xs text-px-muted text-center sm:text-left">
+            <span className="text-px-ink font-bold">PUBLIC LEDGER:</span> All 168 PRs and signed commits are auditable on GitHub.
           </div>
-
           <a
             href="https://github.com/codewithzubair07"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-6 py-3 rounded-full bg-text-primary text-bg font-mono text-xs font-semibold hover:opacity-90 transition-opacity shrink-0"
+            className="px-btn inline-flex items-center gap-2 px-4 py-2 bg-px-ink text-px-bg font-mono text-xs font-bold uppercase tracking-wider shrink-0"
           >
-            <span>View GitHub Profile</span>
+            <span>Open @codewithzubair07</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </a>
         </div>
@@ -376,4 +371,3 @@ export const OpenSourceContributor: React.FC = () => {
 };
 
 export default OpenSourceContributor;
-

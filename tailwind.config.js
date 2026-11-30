@@ -8,40 +8,50 @@ export default {
   theme: {
     extend: {
       colors: {
-        bg: "hsl(var(--bg))",
-        surface: "hsl(var(--surface))",
-        "text-primary": "hsl(var(--text))",
-        muted: "hsl(var(--muted))",
-        stroke: "hsl(var(--stroke))",
-        accent: "hsl(var(--accent))",
+        px: {
+          bg: "var(--px-bg)",
+          surface: "var(--px-surface)",
+          alt: "var(--px-surface-alt)",
+          ink: "var(--px-ink)",
+          muted: "var(--px-muted)",
+          border: "var(--px-border)",
+          hairline: "var(--px-hairline)",
+          accent: "var(--px-accent)",
+          "accent-ink": "var(--px-accent-ink)",
+          ok: "var(--px-ok)",
+          amber: "var(--px-amber)",
+          blue: "var(--px-blue)",
+        },
       },
       fontFamily: {
-        body: ["Inter", "sans-serif"],
-        display: ["'Instrument Serif'", "serif"],
+        body: ["'Inter'", "system-ui", "sans-serif"],
+        display: ["'Silkscreen'", "'Pixelify Sans'", "monospace"],
+        pixel: ["'Pixelify Sans'", "'Silkscreen'", "monospace"],
+        grotesk: ["'Space Grotesk'", "sans-serif"],
+        mono: ["'JetBrains Mono'", "monospace"],
+      },
+      boxShadow: {
+        px: "4px 4px 0px var(--px-shadow)",
+        "px-sm": "2px 2px 0px var(--px-shadow)",
+        "px-lg": "6px 6px 0px var(--px-shadow)",
       },
       keyframes: {
-        "scroll-down": {
-          "0%": { transform: "translateY(-100%)" },
-          "100%": { transform: "translateY(200%)" },
+        "cursor-blink": {
+          "0%, 49%": { opacity: "1" },
+          "50%, 100%": { opacity: "0" },
         },
-        "role-fade-in": {
-          "0%": { opacity: "0", transform: "translateY(8px)" },
-          "100%": { opacity: "1", transform: "translateY(0)" },
-        },
-        "gradient-shift": {
-          "0%, 100%": { backgroundPosition: "0% 50%" },
-          "50%": { backgroundPosition: "100% 50%" },
+        "px-float": {
+          "0%, 100%": { transform: "translateY(0px)" },
+          "50%": { transform: "translateY(-3px)" },
         },
       },
       animation: {
-        "scroll-down": "scroll-down 1.5s ease-in-out infinite",
-        "role-fade-in": "role-fade-in 0.4s ease-out",
-        "gradient-shift": "gradient-shift 6s ease infinite",
+        "cursor-blink": "cursor-blink 1s step-end infinite",
+        "px-float": "px-float 2.4s steps(3, end) infinite",
       },
     },
   },
   plugins: [
     require("tailwindcss-animate"),
   ],
-}
-
+};

@@ -1,117 +1,150 @@
 import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { pixelAudio } from "../utils/pixelAudio";
 
 interface LoadingScreenProps {
   onComplete: () => void;
 }
 
-const ROTATING_WORDS = ["Build", "Automate", "Deploy"];
+const BOOT_STEPS = [
+  "MOUNT /DEV/PORTFOLIO",
+  "LOAD PIXEL_SPRITES.SVG",
+  "INIT AGENTS & RAG",
+  "READY TO SHIP",
+];
 
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onComplete }) => {
-  const [count, setCount] = useState<number>(0);
-  const [wordIndex, setWordIndex] = useState<number>(0);
+  const [progress, setProgress] = useState<number>(0);
+  const [exiting, setExiting] = useState<boolean>(false);
 
-  // Cycle rotating words every 900ms
+  const triggerExit = React.useCallback(() => {
+    setExiting(true);
+    window.setTimeout(() => {
+      onComplete();
+    }, 320);
+  }, [onComplete]);
+
   useEffect(() => {
-    const wordInterval = setInterval(() => {
-      setWordIndex((prev) => (prev + 1) % ROTATING_WORDS.length);
-    }, 900);
+    const duration = 1250;
+    let start: number | null = null;
+    let rafId = 0;
+    let doneTimer: number | null = null;
 
-    return () => clearInterval(wordInterval);
-  }, []);
+    const tick = (ts: number) => {
+      if (start === null) start = ts;
+      const pct = Math.min(((ts - start) / duration) * 100, 100);
+      // Quantize progress to crisp 4% steps for authentic retro feel
+      setProgress(Math.min(100, Math.floor(pct / 4) * 4));
 
-  // requestAnimationFrame counter from 000 -> 100 over 2700ms
-  useEffect(() => {
-    const duration = 2700; // ms
-    let startTime: number | null = null;
-    let animationFrameId: number;
-    let completedTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const animate = (currentTime: number) => {
-      if (!startTime) startTime = currentTime;
-      const elapsed = currentTime - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-
-      // easeOutExpo or smooth progress
-      const currentCount = Math.floor(progress * 100);
-      setCount(currentCount);
-
-      if (progress < 1) {
-        animationFrameId = requestAnimationFrame(animate);
+      if (pct < 100) {
+        rafId = window.requestAnimationFrame(tick);
       } else {
-        setCount(100);
-        // 400ms delay then calls onComplete
-        completedTimer = setTimeout(() => {
-          onComplete();
-        }, 400);
+        setProgress(100);
+        doneTimer = window.setTimeout(triggerExit, 200);
       }
     };
 
-    animationFrameId = requestAnimationFrame(animate);
+    rafId = window.requestAnimationFrame(tick);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "Enter" || e.key === " ") {
+        triggerExit();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
-      if (completedTimer) clearTimeout(completedTimer);
+      window.cancelAnimationFrame(rafId);
+      if (doneTimer !== null) window.clearTimeout(doneTimer);
+      window.removeEventListener("keydown", onKeyDown);
     };
-  }, [onComplete]);
+  }, [triggerExit]);
+
+  const stepIndex = Math.min(
+    BOOT_STEPS.length - 1,
+    Math.floor((progress / 100) * BOOT_STEPS.length)
+  );
 
   return (
-    <motion.div
-      initial={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.6, ease: [0.25, 0.1, 0.25, 1] } }}
-      className="fixed inset-0 z-[9999] bg-bg flex flex-col justify-between p-8 md:p-14 select-none overflow-hidden"
+    <div
+      className={`px-loader-overlay flex flex-col justify-between p-5 sm:p-10 select-none ${
+        exiting ? "is-exiting" : ""
+      }`}
+      role="status"
+      aria-label="Loading portfolio"
     >
-      {/* Top Left: Portfolio label */}
-      <motion.div
-        initial={{ y: -20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.8, ease: "easeOut" }}
-        className="text-xs text-muted uppercase tracking-[0.3em] font-medium"
-      >
-        JUBER // AI & FULLSTACK
-      </motion.div>
+      {/* Top Status Strip */}
+      <div className="flex items-center justify-between font-mono text-xs text-px-muted">
+        <div className="flex items-center gap-2">
+          <span className="w-2.5 h-2.5 bg-px-accent border border-px-border inline-block" />
+          <span className="font-bold text-px-ink tracking-wider">
+            JQ_BOOT // v2.6
+          </span>
+        </div>
 
-      {/* Center: Rotating words */}
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <div className="h-24 md:h-32 flex items-center justify-center overflow-hidden">
-          <AnimatePresence mode="wait">
-            <motion.span
-              key={ROTATING_WORDS[wordIndex]}
-              initial={{ y: 20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: -20, opacity: 0 }}
-              transition={{ duration: 0.45, ease: "easeInOut" }}
-              className="text-4xl md:text-6xl lg:text-7xl font-display italic text-text-primary/80"
+        <button
+          type="button"
+          onClick={() => {
+            pixelAudio.chime();
+            triggerExit();
+          }}
+          className="px-2.5 py-1 border-2 border-px-border bg-px-surface hover:bg-px-alt text-px-ink font-bold text-[11px] shadow-px-sm cursor-pointer"
+        >
+          SKIP [ESC]
+        </button>
+      </div>
+
+      {/* Center Minimal Pixel Boot Box */}
+      <div className="w-full max-w-md mx-auto">
+        <div className="px-box overflow-hidden">
+          <div className="flex items-center justify-between px-3 py-2 border-b-2 border-px-border bg-px-alt font-mono text-[11px] font-bold">
+            <span className="text-px-ink">BOOT_SEQUENCE.SYS</span>
+            <span className="text-px-accent">{String(progress).padStart(3, "0")}%</span>
+          </div>
+
+          <div className="p-6 sm:p-7 flex flex-col items-center text-center">
+            {/* Crisp SVG Pixel Diskette / Chip Sprite */}
+            <svg
+              viewBox="0 0 16 16"
+              shapeRendering="crispEdges"
+              className="w-14 h-14 mb-5 pixelated px-sprite-hop"
+              aria-hidden="true"
             >
-              {ROTATING_WORDS[wordIndex]}
-            </motion.span>
-          </AnimatePresence>
+              <rect x="2" y="1" width="11" height="14" fill="var(--px-border)" />
+              <rect x="3" y="2" width="9" height="12" fill="var(--px-surface)" />
+              <rect x="5" y="2" width="6" height="4" fill="var(--px-ink)" />
+              <rect x="8" y="3" width="2" height="2" fill="var(--px-surface)" />
+              <rect x="4" y="8" width="8" height="5" fill="var(--px-accent)" />
+              <rect x="5" y="9" width="6" height="1" fill="var(--px-accent-ink)" />
+              <rect x="5" y="11" width="4" height="1" fill="var(--px-accent-ink)" />
+            </svg>
+
+            <div className="font-display font-bold text-xl sm:text-2xl text-px-ink uppercase tracking-tight mb-1">
+              MD JUBER QURAISHI
+            </div>
+
+            <div className="font-mono text-xs text-px-muted mb-5 h-4">
+              &gt; {BOOT_STEPS[stepIndex]}
+              <span className="inline-block w-2 h-3 bg-px-accent ml-1 align-middle animate-cursor-blink" />
+            </div>
+
+            {/* Chunky Pixel Stepped Progress Bar */}
+            <div className="px-loader-track w-full h-6">
+              <div
+                className="px-loader-segments"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Bottom Row: Counter on the right */}
-      <div className="flex justify-end items-end w-full">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5 }}
-          className="text-6xl md:text-8xl lg:text-9xl font-display text-text-primary tabular-nums"
-        >
-          {String(count).padStart(3, "0")}
-        </motion.div>
+      {/* Bottom Metadata */}
+      <div className="flex items-center justify-between font-mono text-[11px] text-px-muted">
+        <span>MEM: 640K OK</span>
+        <span>DURGAPUR, IN</span>
       </div>
-
-      {/* Bottom Progress Bar */}
-      <div className="fixed bottom-0 left-0 right-0 h-[3px] bg-stroke/50 overflow-hidden">
-        <div
-          className="h-full accent-gradient transition-transform duration-75 ease-linear origin-left"
-          style={{
-            transform: `scaleX(${count / 100})`,
-            boxShadow: "0 0 8px rgba(137, 170, 204, 0.35)",
-          }}
-        />
-      </div>
-    </motion.div>
+    </div>
   );
 };
 
+export default LoadingScreen;

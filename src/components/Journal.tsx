@@ -1,16 +1,15 @@
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Clock, Calendar, ArrowUpRight, X } from "lucide-react";
+import { ArrowUpRight, Clock, Calendar, X, FileText } from "lucide-react";
+import { pixelAudio } from "../utils/pixelAudio";
 
 interface JournalEntry {
   id: string;
   number: string;
   title: string;
-  italicWord: string;
+  highlight: string;
   readTime: string;
   date: string;
   category: string;
-  image: string;
   excerpt: string;
 }
 
@@ -19,12 +18,10 @@ const JOURNAL_ENTRIES: JournalEntry[] = [
     id: "autonomous-ai-chief-of-staff",
     number: "01",
     title: "Building Autonomous",
-    italicWord: "AI Chiefs of Staff",
+    highlight: "AI Chiefs of Staff",
     readTime: "5 min read",
     date: "Oct 2026",
     category: "AI Agents & Voice",
-    image:
-      "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=400&q=80",
     excerpt:
       "How to build a 24/7 AI assistant integrating Voxtral speech-to-text, Gemini & OpenRouter LLMs, ElevenLabs voice cloning, and ChromaDB persistent memory with sub-3s response time.",
   },
@@ -32,12 +29,10 @@ const JOURNAL_ENTRIES: JournalEntry[] = [
     id: "vernacular-rag-systems",
     number: "02",
     title: "Multi-Modal RAG in",
-    italicWord: "Vernacular Languages",
+    highlight: "Vernacular Languages",
     readTime: "6 min read",
     date: "Sep 2026",
     category: "RAG & Public Tech",
-    image:
-      "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=400&q=80",
     excerpt:
       "Architecting Scheme Setu: extracting eligibility criteria, checking missing caste/income certificates, and returning audio replies in Hinglish across Telegram and FastAPI.",
   },
@@ -45,12 +40,10 @@ const JOURNAL_ENTRIES: JournalEntry[] = [
     id: "sub-2s-whatsapp-agents",
     number: "03",
     title: "Sub-2s WhatsApp Agents with",
-    italicWord: "Groq & Llama 3 70B",
+    highlight: "Groq & Llama 3 70B",
     readTime: "4 min read",
     date: "Aug 2026",
     category: "High-Speed Inference",
-    image:
-      "https://images.unsplash.com/photo-1611746872915-64382b5c76da?auto=format&fit=crop&w=400&q=80",
     excerpt:
       "Building Nexus: ultra-low latency WhatsApp conversational CRM using Groq's LPUs, Gmail alerts every 30 minutes, and SQLite lead storage.",
   },
@@ -58,12 +51,10 @@ const JOURNAL_ENTRIES: JournalEntry[] = [
     id: "merging-168-open-source-prs",
     number: "04",
     title: "Lessons from Merging",
-    italicWord: "168 Open-Source PRs",
+    highlight: "168 Open-Source PRs",
     readTime: "7 min read",
     date: "Jul 2026",
     category: "Open Source & Web3",
-    image:
-      "https://images.unsplash.com/photo-1556075798-4825dfaaf498?auto=format&fit=crop&w=400&q=80",
     excerpt:
       "Key takeaways from contributing across 102 repositories (GSSoC '26, Drips Wave, Rust mutation fuzzing, WebSocket auth hardening, and earning INR 50,000+ in bounties).",
   },
@@ -73,200 +64,138 @@ export const Journal: React.FC = () => {
   const [activeArticle, setActiveArticle] = useState<JournalEntry | null>(null);
 
   return (
-    <section id="journal" className="bg-bg py-16 md:py-24 relative">
-      <div className="max-w-[1200px] mx-auto px-6 md:px-10 lg:px-16">
+    <section id="journal" className="py-16 md:py-24 border-b-2 border-px-border bg-px-surface">
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-12">
         {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1, ease: [0.25, 0.1, 0.25, 1] }}
-          viewport={{ once: true, margin: "-100px" }}
-          className="flex flex-col md:flex-row md:items-end justify-between mb-12 md:mb-16 gap-6"
-        >
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6 pb-8 border-b-2 border-px-hairline">
           <div>
-            {/* Eyebrow */}
-            <div className="flex items-center gap-3 mb-4">
-              <span className="w-8 h-px bg-stroke inline-block" />
-              <span className="text-xs text-muted uppercase tracking-[0.3em] font-medium">
+            <div className="flex items-center gap-2.5 mb-3">
+              <span className="font-mono text-xs font-bold px-2 py-0.5 bg-px-ink text-px-bg">
+                04
+              </span>
+              <span className="font-mono text-xs uppercase tracking-[0.25em] text-px-muted font-semibold">
                 Technical Writing
               </span>
             </div>
-
-            {/* Heading */}
-            <h2 className="text-4xl md:text-5xl lg:text-6xl text-text-primary tracking-tight font-light">
-              Engineering{" "}
-              <span className="font-display italic font-normal">insights</span>
+            <h2 className="font-display font-bold text-3xl sm:text-4xl md:text-5xl text-px-ink tracking-tight uppercase">
+              Engineering Notes
             </h2>
-
-            {/* Subtext */}
-            <p className="text-sm md:text-base text-muted mt-3 max-w-lg leading-relaxed">
-              Deep dives on autonomous AI agent pipelines, multi-modal RAG systems, and open-source contributions.
+            <p className="text-sm sm:text-base text-px-muted mt-3 max-w-lg leading-relaxed">
+              Field notes on autonomous agent pipelines, vernacular RAG architecture, and shipping open-source fixes cleanly.
             </p>
           </div>
+          <span className="font-mono text-xs text-px-muted">
+            {JOURNAL_ENTRIES.length} PUBLISHED LOGS
+          </span>
+        </div>
 
-          {/* Desktop "View all" button */}
-          <div className="hidden md:inline-flex">
-            <div className="relative group rounded-full p-[1.5px] transition-transform duration-300 hover:scale-105">
-              <div className="absolute inset-0 rounded-full accent-gradient opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-              <button
-                onClick={() => {
-                  const el = document.getElementById("stats");
-                  if (el) el.scrollIntoView({ behavior: "smooth" });
-                }}
-                className="relative flex items-center gap-2 rounded-full px-6 py-3 bg-surface text-text-primary text-xs tracking-wider uppercase font-medium border border-stroke group-hover:border-transparent transition-all duration-300 cursor-pointer"
-              >
-                <span>View all</span>
-                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform duration-300" />
-              </button>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* 4 journal entries displayed as horizontal pills */}
-        <div className="flex flex-col gap-4">
-          {JOURNAL_ENTRIES.map((entry, idx) => (
-            <motion.div
+        {/* Crisp Index Table */}
+        <div className="border-2 border-px-border bg-px-bg divide-y-2 divide-px-border shadow-px">
+          {JOURNAL_ENTRIES.map((entry) => (
+            <button
               key={entry.id}
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.6,
-                delay: idx * 0.1,
-                ease: [0.25, 0.1, 0.25, 1],
+              type="button"
+              onClick={() => {
+                pixelAudio.blip(520);
+                setActiveArticle(entry);
               }}
-              viewport={{ once: true, margin: "-60px" }}
-              onClick={() => setActiveArticle(entry)}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6 p-4 sm:px-6 sm:py-4 bg-surface/30 hover:bg-surface border border-stroke rounded-[32px] sm:rounded-full transition-all duration-300 group cursor-pointer hover:border-text-primary/20 hover:shadow-xl hover:shadow-black/20"
+              className="w-full text-left p-4 sm:px-6 sm:py-5 hover:bg-px-alt transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer group"
             >
-              {/* Left side: Thumbnail & Title */}
-              <div className="flex items-center gap-4 sm:gap-6 min-w-0">
-                {/* Index Number */}
-                <span className="text-xs text-muted font-mono tracking-wider pl-2 hidden sm:inline-block">
+              <div className="flex items-start sm:items-center gap-4 min-w-0">
+                <span className="font-display font-bold text-sm px-2 py-1 border-2 border-px-border bg-px-surface text-px-accent shrink-0">
                   {entry.number}
                 </span>
-
-                {/* Thumbnail Image */}
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden shrink-0 border border-stroke/60 relative">
-                  <img
-                    src={entry.image}
-                    alt={entry.title}
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-black/10" />
-                </div>
-
-                {/* Title */}
                 <div className="min-w-0">
-                  <h3 className="text-base sm:text-lg md:text-xl text-text-primary font-normal tracking-tight group-hover:text-white transition-colors truncate">
-                    {entry.title}{" "}
-                    <span className="font-display italic">
-                      {entry.italicWord}
-                    </span>
-                  </h3>
-                  <div className="flex items-center gap-3 sm:hidden text-xs text-muted mt-1">
-                    <span>{entry.readTime}</span>
-                    <span>•</span>
-                    <span>{entry.date}</span>
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-px-muted mb-0.5">
+                    {entry.category}
                   </div>
+                  <h3 className="font-display font-bold text-base sm:text-xl text-px-ink group-hover:text-px-accent transition-colors">
+                    {entry.title} <span>{entry.highlight}</span>
+                  </h3>
                 </div>
               </div>
 
-              {/* Right side: Read time, Date, Action arrow */}
-              <div className="flex items-center justify-between sm:justify-end gap-4 md:gap-8 sm:pr-2">
-                <div className="hidden sm:flex items-center gap-6 text-xs text-muted font-medium">
-                  <span className="flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5" />
-                    {entry.readTime}
-                  </span>
-                  <span className="w-1 h-1 rounded-full bg-stroke" />
-                  <span className="flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5" />
-                    {entry.date}
-                  </span>
-                </div>
-
-                {/* Round Arrow pill */}
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-stroke flex items-center justify-center bg-bg/50 group-hover:bg-text-primary group-hover:text-bg group-hover:border-text-primary transition-all duration-300 shrink-0">
-                  <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-300" />
-                </div>
+              <div className="flex items-center justify-between sm:justify-end gap-5 font-mono text-xs text-px-muted shrink-0">
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5" />
+                  {entry.readTime}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5" />
+                  {entry.date}
+                </span>
+                <span className="w-8 h-8 border-2 border-px-border bg-px-surface group-hover:bg-px-accent group-hover:text-px-accent-ink flex items-center justify-center transition-colors">
+                  <ArrowUpRight className="w-4 h-4" />
+                </span>
               </div>
-            </motion.div>
+            </button>
           ))}
         </div>
       </div>
 
-      {/* Reader Modal */}
-      <AnimatePresence>
-        {activeArticle && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setActiveArticle(null)}
-            className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 md:p-8"
+      {/* Clean Pixel Window Reader Modal */}
+      {activeArticle && (
+        <div
+          onClick={() => setActiveArticle(null)}
+          className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4 md:p-8"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="px-box w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
           >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 20 }}
-              onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-2xl bg-surface border border-stroke rounded-3xl p-6 md:p-10 shadow-2xl overflow-y-auto max-h-[85vh]"
-            >
+            <div className="flex items-center justify-between px-4 py-2.5 border-b-2 border-px-border bg-px-alt font-mono text-xs font-bold">
+              <span className="inline-flex items-center gap-2 text-px-ink">
+                <FileText className="w-3.5 h-3.5 text-px-accent" />
+                LOG_{activeArticle.number}.TXT
+              </span>
               <button
+                type="button"
                 onClick={() => setActiveArticle(null)}
-                className="absolute top-5 right-5 w-9 h-9 rounded-full bg-bg border border-stroke text-muted hover:text-white flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
+                className="p-1 border border-px-border bg-px-surface text-px-ink hover:bg-px-accent hover:text-px-accent-ink cursor-pointer"
+                aria-label="Close article"
               >
                 <X className="w-4 h-4" />
               </button>
+            </div>
 
-              <div className="flex items-center gap-3 text-xs text-muted uppercase tracking-wider mb-4">
-                <span>{activeArticle.category}</span>
-                <span>•</span>
+            <div className="p-6 md:p-8 overflow-y-auto">
+              <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-px-muted uppercase tracking-wider mb-3">
+                <span className="text-px-accent font-bold">{activeArticle.category}</span>
+                <span>/</span>
                 <span>{activeArticle.date}</span>
-                <span>•</span>
+                <span>/</span>
                 <span>{activeArticle.readTime}</span>
               </div>
 
-              <h3 className="text-3xl md:text-4xl text-text-primary font-normal leading-tight mb-6">
-                {activeArticle.title}{" "}
-                <span className="font-display italic">
-                  {activeArticle.italicWord}
-                </span>
+              <h3 className="font-display font-bold text-2xl sm:text-3xl text-px-ink leading-tight mb-5">
+                {activeArticle.title} {activeArticle.highlight}
               </h3>
 
-              <div className="h-56 md:h-64 rounded-2xl overflow-hidden mb-6 border border-stroke">
-                <img
-                  src={activeArticle.image}
-                  alt={activeArticle.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-
-              <p className="text-base text-text-primary/90 leading-relaxed mb-6 font-light">
+              <p className="text-base text-px-ink leading-relaxed mb-4">
                 {activeArticle.excerpt}
               </p>
 
-              <p className="text-sm text-muted leading-relaxed mb-8">
+              <p className="text-sm text-px-muted leading-relaxed mb-8">
                 Building reliable autonomous agents requires obsessive focus on failure modes: token timeouts,
                 stale context drift, and API rate normalization. Solving these in production is where real software engineering begins.
               </p>
 
-              <div className="border-t border-stroke pt-6 flex justify-between items-center">
-                <span className="text-xs text-muted font-mono">
-                  Md Juber Quraishi // Technical Insights
-                </span>
+              <div className="border-t-2 border-px-hairline pt-5 flex justify-between items-center font-mono text-xs">
+                <span className="text-px-muted">MD JUBER QURAISHI</span>
                 <button
+                  type="button"
                   onClick={() => setActiveArticle(null)}
-                  className="text-xs uppercase tracking-wider text-text-primary hover:text-white px-5 py-2.5 rounded-full bg-bg border border-stroke cursor-pointer"
+                  className="px-btn px-4 py-2 bg-px-ink text-px-bg font-bold uppercase cursor-pointer"
                 >
-                  Close article
+                  Close Log
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };
 
+export default Journal;
