@@ -32,8 +32,8 @@ export const Stats: React.FC = () => {
     <section id="stats" className="py-14 md:py-20 border-b-2 border-px-border bg-px-surface">
       <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-12">
         <div className="flex items-center gap-2.5 mb-8">
-          <span className="font-mono text-xs font-bold px-2 py-0.5 bg-px-ink text-px-bg">
-            06
+          <span className="font-mono text-xs font-bold px-2 py-0.5 bg-px-accent text-px-accent-ink">
+            07
           </span>
           <span className="font-mono text-xs uppercase tracking-[0.25em] text-px-muted font-semibold">
             Verified Impact

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Sun, Moon, Volume2, VolumeX, Terminal, Menu, X } from "lucide-react";
 import { pixelAudio } from "../utils/pixelAudio";
 
@@ -17,7 +18,8 @@ const NAV_LINKS = [
   { num: "02", label: "Open Source", id: "opensource" },
   { num: "03", label: "Stack", id: "skills" },
   { num: "04", label: "Writing", id: "journal" },
-  { num: "05", label: "Lab", id: "explorations" },
+  { num: "05", label: "Vlogs", id: "vlogs" },
+  { num: "06", label: "Lab", id: "explorations" },
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -31,6 +33,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [ambientActive, setAmbientActive] = useState(() => pixelAudio.isAmbientPlaying());
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     return pixelAudio.subscribe(() => {
@@ -42,7 +46,18 @@ export const Navbar: React.FC<NavbarProps> = ({
     pixelAudio.tick();
     setMobileOpen(false);
     if (id === "home") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (location.pathname !== "/") {
+        navigate("/");
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
+    if (location.pathname !== "/") {
+      navigate("/");
+      window.setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+      }, 120);
       return;
     }
     const el = document.getElementById(id);

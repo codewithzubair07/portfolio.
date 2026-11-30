@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { X, ArrowRight, Terminal, Moon, Sun, Volume2, FileText } from "lucide-react";
 import { pixelAudio } from "../utils/pixelAudio";
 
@@ -31,6 +32,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 }) => {
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (isOpen) {
@@ -44,7 +47,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     pixelAudio.blip(560);
     onClose();
     if (id === "hero") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (location.pathname !== "/") navigate("/");
+      else window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (location.pathname !== "/") {
+      navigate("/");
+      window.setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+      }, 120);
       return;
     }
     const el = document.getElementById(id);
@@ -56,8 +67,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     { id: "opensource", label: "Jump to Open Source (168 PRs)", category: "NAV", shortcut: "02", run: () => jump("opensource") },
     { id: "skills", label: "Jump to Technical Stack", category: "NAV", shortcut: "03", run: () => jump("skills") },
     { id: "journal", label: "Jump to Writing & Insights", category: "NAV", shortcut: "04", run: () => jump("journal") },
-    { id: "explorations", label: "Jump to Pixel Lab & Archive", category: "NAV", shortcut: "05", run: () => jump("explorations") },
-    { id: "contact", label: "Jump to Contact / Footer", category: "NAV", shortcut: "06", run: () => jump("contact") },
+    { id: "vlogs", label: "Jump to Engineering Vlogs", category: "NAV", shortcut: "05", run: () => jump("vlogs") },
+    { id: "explorations", label: "Jump to Pixel Lab & Archive", category: "NAV", shortcut: "06", run: () => jump("explorations") },
+    { id: "contact", label: "Jump to Contact / Footer", category: "NAV", shortcut: "07", run: () => jump("contact") },
     {
       id: "cv",
       label: "Open Curriculum Vitae (Resume)",

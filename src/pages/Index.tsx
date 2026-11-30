@@ -5,6 +5,7 @@ import { SelectedWorks } from "../components/SelectedWorks";
 import { OpenSourceContributor } from "../components/OpenSourceContributor";
 import { SkillsArsenal } from "../components/SkillsArsenal";
 import { Journal } from "../components/Journal";
+import { Vlogs } from "../components/Vlogs";
 import { Explorations } from "../components/Explorations";
 import { Stats } from "../components/Stats";
 import { Footer } from "../components/Footer";
@@ -42,7 +43,7 @@ export const Index: React.FC = () => {
 
   // Track active section on scroll
   useEffect(() => {
-    const sections = ["work", "opensource", "skills", "journal", "explorations"];
+    const sections = ["work", "opensource", "skills", "journal", "vlogs", "explorations"];
     const handleScroll = () => {
       const scrollPos = window.scrollY + 220;
       let current = "work";
@@ -97,6 +98,7 @@ export const Index: React.FC = () => {
         <OpenSourceContributor />
         <SkillsArsenal />
         <Journal />
+        <Vlogs />
         <Explorations />
         <Stats />
         <Footer />

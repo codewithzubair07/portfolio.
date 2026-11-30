@@ -181,8 +181,8 @@ export const Explorations: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6 pb-8 border-b-2 border-px-hairline">
           <div>
             <div className="flex items-center gap-2.5 mb-3">
-              <span className="font-mono text-xs font-bold px-2 py-0.5 bg-px-accent text-px-accent-ink">
-                05
+              <span className="font-mono text-xs font-bold px-2 py-0.5 bg-px-ink text-px-bg">
+                06
               </span>
               <span className="font-mono text-xs uppercase tracking-[0.25em] text-px-muted font-semibold">
                 Creative Sandbox &amp; Archive
