@@ -351,9 +351,6 @@ export const Vlogs: React.FC<VlogsProps> = ({
     setCamActive(false);
     setRecording(false);
     setStudioDims(null);
-    if (pixelAudio.enabled) {
-      pixelAudio.startAmbientLoop();
-    }
   };
 
   const handleUnlockAttempt = async (e: React.FormEvent) => {
@@ -392,7 +389,6 @@ export const Vlogs: React.FC<VlogsProps> = ({
       return;
     }
     try {
-      pixelAudio.stopAmbientLoop();
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
         audio: true,
@@ -409,7 +405,6 @@ export const Vlogs: React.FC<VlogsProps> = ({
       setCamError(
         "Camera or mic permission denied/unavailable. You can still write a vlog, upload a clip, or link a video."
       );
-      if (pixelAudio.enabled) pixelAudio.startAmbientLoop();
     }
   };
 

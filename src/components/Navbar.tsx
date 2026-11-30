@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Sun, Moon, Volume2, VolumeX, Terminal, Menu, X } from "lucide-react";
 import { pixelAudio } from "../utils/pixelAudio";
@@ -32,15 +32,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenPalette,
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [ambientActive, setAmbientActive] = useState(() => pixelAudio.isAmbientPlaying());
   const location = useLocation();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    return pixelAudio.subscribe(() => {
-      setAmbientActive(pixelAudio.isAmbientPlaying());
-    });
-  }, []);
 
   const scrollTo = (id: string) => {
     pixelAudio.tick();
@@ -125,8 +118,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={onToggleSound}
-            title={soundOn ? "Mute Gentle Lo-Fi Audio" : "Play Gentle Lo-Fi Audio"}
-            aria-label="Toggle gentle lo-fi ambient sound"
+            title={soundOn ? "Mute Button SFX" : "Enable Button SFX"}
+            aria-label="Toggle button click sound effects"
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border-2 border-px-border shadow-px-sm cursor-pointer transition-colors font-mono text-[11px] font-bold ${
               soundOn
                 ? "bg-px-ok text-px-accent-ink"
@@ -134,14 +127,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{soundOn ? "LO-FI" : "MUTE"}</span>
-            {soundOn && ambientActive && (
-              <span className="hidden sm:inline-flex items-end gap-[2px] h-3 ml-0.5" aria-hidden="true">
-                <span className="w-[2px] h-1.5 bg-px-accent-ink animate-pulse" />
-                <span className="w-[2px] h-2.5 bg-px-accent-ink animate-pulse [animation-delay:150ms]" />
-                <span className="w-[2px] h-2 bg-px-accent-ink animate-pulse [animation-delay:300ms]" />
-              </span>
-            )}
+            <span className="hidden sm:inline">{soundOn ? "SFX" : "MUTE"}</span>
           </button>
 
           <button
