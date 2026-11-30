@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useParams } from "react-router-dom";
 import { Navbar } from "../components/Navbar";
 import { Vlogs } from "../components/Vlogs";
 import { Footer } from "../components/Footer";
@@ -7,6 +8,7 @@ import { CommandPalette } from "../components/CommandPalette";
 import { pixelAudio } from "../utils/pixelAudio";
 
 export const VlogsPage: React.FC = () => {
+  const { vlogId } = useParams<{ vlogId?: string }>();
   const [isResumeOpen, setIsResumeOpen] = useState<boolean>(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState<boolean>(false);
   const [isDark, setIsDark] = useState<boolean>(() =>
@@ -50,7 +52,7 @@ export const VlogsPage: React.FC = () => {
       />
 
       <main className="w-full">
-        <Vlogs standalone={true} />
+        <Vlogs standalone={true} initialVlogId={vlogId} />
         <Footer />
       </main>
 

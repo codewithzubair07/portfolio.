@@ -17,6 +17,7 @@ import {
   Unlock,
   Copy,
   Check,
+  Share2,
 } from "lucide-react";
 import {
   type VlogEntry,
@@ -161,6 +162,12 @@ function isDirectVideoSrc(url?: string): boolean {
 
 interface VlogsProps {
   standalone?: boolean;
+  initialVlogId?: string;
+}
+
+interface VideoDims {
+  w: number;
+  h: number;
 }
 
 function formatSeconds(sec: number): string {
@@ -169,7 +176,10 @@ function formatSeconds(sec: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
+export const Vlogs: React.FC<VlogsProps> = ({
+  standalone = false,
+  initialVlogId,
+}) => {
   // Starts locked on every visit/reload so owner password is always requested
   const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(false);
   const [showLockPrompt, setShowLockPrompt] = useState(false);
@@ -189,6 +199,7 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
   const [prompterPlaying, setPrompterPlaying] = useState(false);
   const [publishNotice, setPublishNotice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [sharedId, setSharedId] = useState<string | null>(null);
 
   // Camera / Recorder states
   const [camActive, setCamActive] = useState(false);
@@ -197,10 +208,31 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
   const [camError, setCamError] = useState<string | null>(null);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [recordedPreviewUrl, setRecordedPreviewUrl] = useState<string | null>(null);
+  const [studioDims, setStudioDims] = useState<VideoDims | null>(null);
 
-  // Player Modal states
-  const [activeVlog, setActiveVlog] = useState<VlogEntry | null>(null);
+  // Player Modal states (auto-opens if visited via /vlogs/:vlogId or ?vlog=<id>)
+  const [activeVlog, setActiveVlog] = useState<VlogEntry | null>(() => {
+    const queryId =
+      initialVlogId ||
+      (typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("vlog") || undefined
+        : undefined);
+    if (!queryId) return null;
+    const saved = loadSavedVlogs();
+    return [...saved, ...DEFAULT_VLOGS].find((v) => v.id === queryId) || null;
+  });
+  const [missingSharedNotice, setMissingSharedNotice] = useState<boolean>(() => {
+    const queryId =
+      initialVlogId ||
+      (typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("vlog") || undefined
+        : undefined);
+    if (!queryId) return false;
+    const saved = loadSavedVlogs();
+    return ![...saved, ...DEFAULT_VLOGS].some((v) => v.id === queryId);
+  });
   const [modalVideoUrl, setModalVideoUrl] = useState<string | null>(null);
+  const [modalDims, setModalDims] = useState<VideoDims | null>(null);
 
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -250,6 +282,20 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
     };
   }, [modalVideoUrl]);
 
+  // If page opened directly via /vlogs/:vlogId for a locally stored clip, hydrate video blob
+  useEffect(() => {
+    if (!activeVlog?.hasLocalBlob) return;
+    let cancelled = false;
+    getVideoBlob(activeVlog.id).then((blob) => {
+      if (!cancelled && blob) {
+        setModalVideoUrl(URL.createObjectURL(blob));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeVlog?.id, activeVlog?.hasLocalBlob]);
+
   const stopCamera = () => {
     if (recorderRef.current && recorderRef.current.state === "recording") {
       recorderRef.current.stop();
@@ -261,6 +307,7 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
     }
     setCamActive(false);
     setRecording(false);
+    setStudioDims(null);
     if (pixelAudio.enabled) {
       pixelAudio.startAmbientLoop();
     }
@@ -381,6 +428,7 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (recordedPreviewUrl) URL.revokeObjectURL(recordedPreviewUrl);
+    setStudioDims(null);
     setRecordedBlob(file);
     setRecordedPreviewUrl(URL.createObjectURL(file));
     setCamError(null);
@@ -455,19 +503,36 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
     setTab("feed");
   };
 
-  const openVlog = async (vlog: VlogEntry) => {
+  const openVlog = (vlog: VlogEntry) => {
     pixelAudio.blip(520);
     if (modalVideoUrl) {
       URL.revokeObjectURL(modalVideoUrl);
       setModalVideoUrl(null);
     }
+    setModalDims(null);
     setActiveVlog(vlog);
-    if (vlog.hasLocalBlob) {
-      const blob = await getVideoBlob(vlog.id);
-      if (blob) {
-        setModalVideoUrl(URL.createObjectURL(blob));
+  };
+
+  const shareVlogLink = async (vlog: VlogEntry) => {
+    const shareUrl = `${window.location.origin}/vlogs/${encodeURIComponent(vlog.id)}`;
+    pixelAudio.blip(620);
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${vlog.episode}: ${vlog.title}`,
+          text: vlog.script.slice(0, 120),
+          url: shareUrl,
+        });
+        setSharedId(vlog.id);
+        window.setTimeout(() => setSharedId(null), 2000);
+        return;
+      } catch {
+        // Fallback to clipboard if user dismissed native share dialog
       }
     }
+    navigator.clipboard?.writeText(shareUrl).catch(() => {});
+    setSharedId(vlog.id);
+    window.setTimeout(() => setSharedId(null), 2000);
   };
 
   const deleteVlog = async (id: string) => {
@@ -670,6 +735,21 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
           )}
         </div>
 
+        {missingSharedNotice && (
+          <div className="mb-6 px-4 py-2.5 border-2 border-px-border bg-px-surface font-mono text-xs text-px-accent font-bold flex items-center justify-between">
+            <span>
+              &gt; That shared episode link was not found in the public catalog yet (it may still be saved only as a local browser draft).
+            </span>
+            <button
+              type="button"
+              onClick={() => setMissingSharedNotice(false)}
+              className="text-px-muted hover:text-px-ink cursor-pointer ml-3 shrink-0"
+            >
+              [X]
+            </button>
+          </div>
+        )}
+
         {publishNotice && tab === "feed" && ownerUnlocked && (
           <div className="mb-6 px-4 py-2.5 border-2 border-px-border bg-px-surface font-mono text-xs text-px-ok font-bold flex items-center justify-between">
             <span>&gt; {publishNotice}</span>
@@ -727,10 +807,28 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
                     <span>
                       {vlog.date} &bull; {vlog.duration}
                     </span>
-                    <span className="inline-flex items-center gap-1 font-bold text-px-ink group-hover:text-px-accent">
-                      <Play className="w-3 h-3" />
-                      OPEN
-                    </span>
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          shareVlogLink(vlog);
+                        }}
+                        title="Copy direct shareable vlog link"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 border border-px-hairline hover:border-px-border bg-px-bg text-px-ink hover:text-px-accent cursor-pointer"
+                      >
+                        {sharedId === vlog.id ? (
+                          <Check className="w-3 h-3 text-px-ok" />
+                        ) : (
+                          <Share2 className="w-3 h-3" />
+                        )}
+                        <span>{sharedId === vlog.id ? "COPIED" : "SHARE"}</span>
+                      </button>
+                      <span className="inline-flex items-center gap-1 font-bold text-px-ink group-hover:text-px-accent">
+                        <Play className="w-3 h-3" />
+                        OPEN
+                      </span>
+                    </div>
                   </div>
                 </article>
               ))
@@ -747,6 +845,11 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
                     RECORDER.CAM
                   </span>
                   <span className="flex items-center gap-2">
+                    {studioDims && (
+                      <span className="text-[10px] text-px-muted">
+                        {studioDims.w}&times;{studioDims.h}
+                      </span>
+                    )}
                     {recording && (
                       <span className="inline-flex items-center gap-1 text-px-accent">
                         <span className="w-2 h-2 bg-px-accent inline-block animate-cursor-blink" />
@@ -765,27 +868,52 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
                   </span>
                 </div>
 
-                <div className="aspect-video w-full bg-[#111214] border-b-2 border-px-border relative flex items-center justify-center overflow-hidden">
+                {/* Viewfinder automatically adjusts to recorded/uploaded video aspect ratio */}
+                <div className="w-full bg-[#111214] border-b-2 border-px-border flex items-center justify-center overflow-hidden">
                   {recordedPreviewUrl && !camActive ? (
                     <video
                       src={recordedPreviewUrl}
                       controls
-                      className="w-full h-full object-cover"
+                      onLoadedMetadata={(e) => {
+                        const v = e.currentTarget;
+                        if (v.videoWidth > 0 && v.videoHeight > 0) {
+                          setStudioDims({ w: v.videoWidth, h: v.videoHeight });
+                        }
+                      }}
+                      style={
+                        studioDims
+                          ? { aspectRatio: `${studioDims.w} / ${studioDims.h}` }
+                          : undefined
+                      }
+                      className="w-full max-h-[65vh] object-contain block"
                     />
                   ) : camActive ? (
                     <video
                       ref={liveVideoRef}
                       muted
                       playsInline
-                      className="w-full h-full object-cover scale-x-[-1]"
+                      onLoadedMetadata={(e) => {
+                        const v = e.currentTarget;
+                        if (v.videoWidth > 0 && v.videoHeight > 0) {
+                          setStudioDims({ w: v.videoWidth, h: v.videoHeight });
+                        }
+                      }}
+                      style={
+                        studioDims
+                          ? { aspectRatio: `${studioDims.w} / ${studioDims.h}` }
+                          : undefined
+                      }
+                      className="w-full max-h-[65vh] object-contain scale-x-[-1] block"
                     />
                   ) : (
-                    <div className="p-6 text-center font-mono text-xs text-[#989489] max-w-xs">
-                      <Camera className="w-8 h-8 mx-auto mb-2.5 text-[#efece4]/50" />
-                      <p className="mb-1 text-[#efece4]">Owner Camera Standby</p>
-                      <p className="text-[11px] leading-relaxed">
-                        Record live via camera/mic, upload a file, or write a script.
-                      </p>
+                    <div className="aspect-video w-full flex items-center justify-center p-6 text-center font-mono text-xs text-[#989489]">
+                      <div className="max-w-xs">
+                        <Camera className="w-8 h-8 mx-auto mb-2.5 text-[#efece4]/50" />
+                        <p className="mb-1 text-[#efece4]">Owner Camera Standby</p>
+                        <p className="text-[11px] leading-relaxed">
+                          Record live via camera/mic, upload a file, or write a script. Frame auto-fits any video aspect ratio.
+                        </p>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1005,6 +1133,11 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
             <div className="flex items-center justify-between px-4 py-2.5 border-b-2 border-px-border bg-px-alt font-mono text-xs font-bold">
               <span>
                 {activeVlog.episode} // {activeVlog.category}
+                {modalDims && (
+                  <span className="ml-2 text-px-muted font-normal">
+                    ({modalDims.w}&times;{modalDims.h})
+                  </span>
+                )}
               </span>
               <button
                 type="button"
@@ -1018,11 +1151,22 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
 
             <div className="overflow-y-auto">
               {(modalVideoUrl || isDirectVideoSrc(activeVlog.externalVideoUrl)) && (
-                <div className="aspect-video w-full bg-black border-b-2 border-px-border">
+                <div className="w-full bg-black border-b-2 border-px-border flex items-center justify-center overflow-hidden">
                   <video
                     src={modalVideoUrl || activeVlog.externalVideoUrl}
                     controls
-                    className="w-full h-full object-contain"
+                    onLoadedMetadata={(e) => {
+                      const v = e.currentTarget;
+                      if (v.videoWidth > 0 && v.videoHeight > 0) {
+                        setModalDims({ w: v.videoWidth, h: v.videoHeight });
+                      }
+                    }}
+                    style={
+                      modalDims
+                        ? { aspectRatio: `${modalDims.w} / ${modalDims.h}` }
+                        : undefined
+                    }
+                    className="w-full max-h-[62vh] object-contain block"
                   />
                 </div>
               )}
@@ -1054,8 +1198,32 @@ export const Vlogs: React.FC<VlogsProps> = ({ standalone = false }) => {
                   {activeVlog.script}
                 </div>
 
+                {ownerUnlocked && !activeVlog.isDefault && activeVlog.hasLocalBlob && !activeVlog.externalVideoUrl && (
+                  <div className="mb-5 p-3 border-2 border-px-hairline bg-px-alt font-mono text-[11px] text-px-muted leading-relaxed">
+                    <span className="text-px-ink font-bold">PUBLIC SHARE NOTE:</span>{" "}
+                    Clips recorded in-browser live only in this browser until deployed. Click{" "}
+                    <span className="text-px-ink font-semibold">Download .WEBM</span> (place in{" "}
+                    <code className="text-px-ink">public/vlogs/</code>) +{" "}
+                    <span className="text-px-ink font-semibold">Copy Snippet</span> (add to{" "}
+                    <code className="text-px-ink">DEFAULT_VLOGS</code>) so anyone clicking{" "}
+                    <span className="text-px-accent font-semibold">Share Link</span> can watch it.
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-px-hairline">
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => shareVlogLink(activeVlog)}
+                      className="px-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-px-surface text-px-ink font-mono text-xs font-bold cursor-pointer"
+                    >
+                      {sharedId === activeVlog.id ? (
+                        <Check className="w-3.5 h-3.5 text-px-ok" />
+                      ) : (
+                        <Share2 className="w-3.5 h-3.5 text-px-accent" />
+                      )}
+                      <span>{sharedId === activeVlog.id ? "Link Copied!" : "Share Link"}</span>
+                    </button>
                     {ownerUnlocked && modalVideoUrl && (
                       <a
                         href={modalVideoUrl}
