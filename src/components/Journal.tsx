@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   ArrowUpRight,
   Clock,
@@ -11,6 +11,7 @@ import {
   Trash2,
   Send,
   CheckCircle2,
+  ImagePlus,
 } from "lucide-react";
 import {
   type WritingEntry,
@@ -24,6 +25,44 @@ import {
 import { pixelAudio } from "../utils/pixelAudio";
 
 const LINKEDIN_PROFILE_URL = "https://www.linkedin.com/in/juber-quraishi-362215319";
+const MAX_POST_IMAGES = 4;
+
+function getEntryImages(entry: WritingEntry): string[] {
+  if (Array.isArray(entry.images) && entry.images.length > 0) {
+    return entry.images.filter(Boolean);
+  }
+  return entry.imageUrl ? [entry.imageUrl] : [];
+}
+
+function compressImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image format."));
+      img.onload = () => {
+        const maxDim = 1200;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result || ""));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const outType = file.type === "image/png" && file.size < 250000 ? "image/png" : "image/jpeg";
+        resolve(canvas.toDataURL(outType, 0.84));
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export const Journal: React.FC = () => {
   const [entries, setEntries] = useState<WritingEntry[]>([]);
@@ -43,10 +82,13 @@ export const Journal: React.FC = () => {
   const [postCategory, setPostCategory] = useState("LinkedIn Post");
   const [postUrl, setPostUrl] = useState("");
   const [postText, setPostText] = useState("");
+  const [postImages, setPostImages] = useState<string[]>([]);
+  const [imageUrlInput, setImageUrlInput] = useState("");
   const [autoPostLinkedIn, setAutoPostLinkedIn] = useState(true);
   const [publishing, setPublishing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [shareIntentUrl, setShareIntentUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -89,6 +131,46 @@ export const Journal: React.FC = () => {
     }
   };
 
+  const handleImageFilesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+    const remainingSlots = MAX_POST_IMAGES - postImages.length;
+    if (remainingSlots <= 0) {
+      pixelAudio.error();
+      setSyncMsg(`Maximum ${MAX_POST_IMAGES} pictures per post.`);
+      return;
+    }
+    try {
+      const processed = await Promise.all(
+        files.slice(0, remainingSlots).map((file) => compressImageToDataUrl(file))
+      );
+      pixelAudio.tick();
+      setPostImages((prev) => [...prev, ...processed].slice(0, MAX_POST_IMAGES));
+    } catch {
+      pixelAudio.error();
+      setSyncMsg("Could not process one of the selected images.");
+    }
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed) return;
+    if (postImages.length >= MAX_POST_IMAGES) {
+      pixelAudio.error();
+      setSyncMsg(`Maximum ${MAX_POST_IMAGES} pictures per post.`);
+      return;
+    }
+    pixelAudio.tick();
+    setPostImages((prev) => [...prev, trimmed]);
+    setImageUrlInput("");
+  };
+
+  const removePostImage = (idx: number) => {
+    pixelAudio.tick();
+    setPostImages((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ownerPassword) return;
@@ -110,6 +192,7 @@ export const Journal: React.FC = () => {
           excerpt: postText.trim(),
           linkedinUrl: postUrl.trim() || undefined,
           autoPostLinkedIn,
+          images: postImages,
         },
         ownerPassword
       );
@@ -117,6 +200,8 @@ export const Journal: React.FC = () => {
       setPostTitle("");
       setPostText("");
       setPostUrl("");
+      setPostImages([]);
+      setImageUrlInput("");
       pixelAudio.ship();
 
       if (result.postedToLinkedIn) {
@@ -309,6 +394,80 @@ export const Journal: React.FC = () => {
                 className="w-full px-3 py-2 border-2 border-px-border bg-px-surface font-mono text-xs text-px-ink focus:outline-none"
               />
 
+              {/* Attach Pictures (up to 4) */}
+              <div className="p-3 border-2 border-px-hairline bg-px-surface space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-bold text-px-ink uppercase">
+                    Pictures ({postImages.length}/{MAX_POST_IMAGES})
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleImageFilesChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        pixelAudio.tick();
+                        fileInputRef.current?.click();
+                      }}
+                      disabled={postImages.length >= MAX_POST_IMAGES}
+                      className="px-btn inline-flex items-center gap-1.5 px-2.5 py-1 bg-px-bg text-px-ink font-mono text-[11px] font-bold uppercase cursor-pointer disabled:opacity-50"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5 text-px-accent" />
+                      <span>Upload Image</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={imageUrlInput}
+                    onChange={(e) => setImageUrlInput(e.target.value)}
+                    placeholder="Or paste an image URL (https://...)"
+                    className="flex-1 px-2.5 py-1.5 border border-px-hairline focus:border-px-border bg-px-bg font-mono text-[11px] text-px-ink focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddImageUrl}
+                    disabled={!imageUrlInput.trim() || postImages.length >= MAX_POST_IMAGES}
+                    className="px-2.5 py-1 border border-px-border bg-px-alt hover:bg-px-ink hover:text-px-bg font-mono text-[11px] font-bold uppercase cursor-pointer disabled:opacity-50"
+                  >
+                    Add
+                  </button>
+                </div>
+
+                {postImages.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                    {postImages.map((imgSrc, idx) => (
+                      <div
+                        key={`${idx}-${imgSrc.slice(0, 32)}`}
+                        className="relative aspect-square border-2 border-px-border bg-px-bg overflow-hidden group"
+                      >
+                        <img
+                          src={imgSrc}
+                          alt={`Attachment ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removePostImage(idx)}
+                          aria-label={`Remove image ${idx + 1}`}
+                          className="absolute top-1 right-1 p-0.5 bg-px-ink text-px-bg border border-px-border hover:bg-px-accent cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <label className="flex items-center gap-2 font-mono text-xs text-px-ink cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -403,44 +562,68 @@ export const Journal: React.FC = () => {
               </p>
             </div>
           ) : (
-            visibleEntries.map((entry) => (
-              <div
-                key={entry.id}
-                onClick={() => {
-                  pixelAudio.blip(520);
-                  setActiveArticle(entry);
-                }}
-                className="w-full text-left p-4 sm:px-6 sm:py-5 hover:bg-px-alt transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer group"
-              >
-                <div className="flex items-start sm:items-center gap-4 min-w-0">
-                  <span className="font-display font-bold text-sm px-2 py-1 border-2 border-px-border bg-px-surface text-px-accent shrink-0">
-                    {entry.number}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-px-muted mb-0.5">
-                      {entry.category}
+            visibleEntries.map((entry) => {
+              const entryImages = getEntryImages(entry);
+              return (
+                <div
+                  key={entry.id}
+                  onClick={() => {
+                    pixelAudio.blip(520);
+                    setActiveArticle(entry);
+                  }}
+                  className="w-full text-left p-4 sm:px-6 sm:py-5 hover:bg-px-alt transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer group"
+                >
+                  <div className="flex items-start gap-4 min-w-0 flex-1">
+                    {entryImages.length > 0 ? (
+                      <div className="relative w-20 h-16 sm:w-28 sm:h-20 border-2 border-px-border bg-px-surface shrink-0 overflow-hidden shadow-px-sm">
+                        <img
+                          src={entryImages[0]}
+                          alt={entry.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        {entryImages.length > 1 && (
+                          <span className="absolute bottom-1 right-1 px-1.5 py-0.5 bg-px-ink text-px-bg font-mono text-[9px] font-bold">
+                            +{entryImages.length - 1}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="font-display font-bold text-sm px-2.5 py-1.5 border-2 border-px-border bg-px-surface text-px-accent shrink-0">
+                        {entry.number}
+                      </span>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-px-muted mb-1">
+                        <span className="font-bold text-px-accent">#{entry.number}</span>
+                        <span>&bull;</span>
+                        <span>{entry.category}</span>
+                      </div>
+                      <h3 className="font-display font-bold text-base sm:text-xl text-px-ink group-hover:text-px-accent transition-colors leading-snug">
+                        {entry.title} {entry.highlight && <span>{entry.highlight}</span>}
+                      </h3>
+                      <p className="text-xs text-px-muted mt-1 line-clamp-2 leading-relaxed">
+                        {entry.excerpt}
+                      </p>
                     </div>
-                    <h3 className="font-display font-bold text-base sm:text-xl text-px-ink group-hover:text-px-accent transition-colors">
-                      {entry.title} {entry.highlight && <span>{entry.highlight}</span>}
-                    </h3>
+                  </div>
+
+                  <div className="flex items-center justify-between md:justify-end gap-5 font-mono text-xs text-px-muted shrink-0">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5" />
+                      {entry.readTime}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5" />
+                      {entry.date}
+                    </span>
+                    <span className="w-8 h-8 border-2 border-px-border bg-px-surface group-hover:bg-px-accent group-hover:text-px-accent-ink flex items-center justify-center transition-colors">
+                      <ArrowUpRight className="w-4 h-4" />
+                    </span>
                   </div>
                 </div>
-
-                <div className="flex items-center justify-between sm:justify-end gap-5 font-mono text-xs text-px-muted shrink-0">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5" />
-                    {entry.readTime}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5" />
-                    {entry.date}
-                  </span>
-                  <span className="w-8 h-8 border-2 border-px-border bg-px-surface group-hover:bg-px-accent group-hover:text-px-accent-ink flex items-center justify-center transition-colors">
-                    <ArrowUpRight className="w-4 h-4" />
-                  </span>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>
@@ -482,6 +665,32 @@ export const Journal: React.FC = () => {
               <h3 className="font-display font-bold text-2xl sm:text-3xl text-px-ink leading-tight mb-5">
                 {activeArticle.title} {activeArticle.highlight}
               </h3>
+
+              {getEntryImages(activeArticle).length > 0 && (
+                <div
+                  className={`grid gap-3 mb-5 ${
+                    getEntryImages(activeArticle).length === 1
+                      ? "grid-cols-1"
+                      : "grid-cols-1 sm:grid-cols-2"
+                  }`}
+                >
+                  {getEntryImages(activeArticle).map((src, idx) => (
+                    <a
+                      key={`${idx}-${src.slice(0, 32)}`}
+                      href={src}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block border-2 border-px-border bg-px-alt overflow-hidden hover:opacity-95 transition-opacity"
+                    >
+                      <img
+                        src={src}
+                        alt={`${activeArticle.title} attachment ${idx + 1}`}
+                        className="w-full max-h-72 object-contain bg-px-surface"
+                      />
+                    </a>
+                  ))}
+                </div>
+              )}
 
               <div className="p-4 border-2 border-px-hairline bg-px-bg font-mono text-xs sm:text-sm text-px-ink leading-relaxed whitespace-pre-wrap mb-6">
                 {activeArticle.excerpt}

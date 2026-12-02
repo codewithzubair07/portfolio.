@@ -30,6 +30,38 @@ async function parseBody(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
+async function commitImageToGitHub(githubToken, dataUrl, fileName) {
+  const m = /^data:image\/(jpeg|jpg|png|webp|gif);base64,(.+)$/i.exec(dataUrl);
+  if (!m) return null;
+  const ext = m[1].toLowerCase() === "jpeg" ? "jpg" : m[1].toLowerCase();
+  const safeFileName = `${fileName}.${ext}`;
+  const repoPath = `public/images/posts/${safeFileName}`;
+
+  const res = await fetch(
+    `https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${githubToken}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "User-Agent": "juberquraishi-portfolio",
+      },
+      body: JSON.stringify({
+        message: `chore(writing): upload post image ${safeFileName}`,
+        content: m[2],
+      }),
+    }
+  );
+
+  if (!res.ok) {
+    const errMsg = await res.text().catch(() => "");
+    throw new Error(`Failed uploading image to GitHub (${res.status}): ${errMsg || res.statusText}`);
+  }
+
+  return `/images/posts/${safeFileName}`;
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
@@ -66,6 +98,9 @@ export default async function handler(req, res) {
         ? body.linkedinUrl.trim()
         : DEFAULT_LINKEDIN_PROFILE;
     const autoPostLinkedIn = body.autoPostLinkedIn !== false;
+    const rawImages = Array.isArray(body.images)
+      ? body.images.filter((v) => typeof v === "string" && v.trim()).slice(0, 4)
+      : [];
 
     if (!title || !text) {
       return res.status(400).json({ error: "Post title and text are required." });
@@ -78,17 +113,39 @@ export default async function handler(req, res) {
       });
     }
 
-    // 1. Optional direct publish to LinkedIn if LINKEDIN_ACCESS_TOKEN is configured
+    // 1. Optional direct publish to LinkedIn (with attached images if LINKEDIN_ACCESS_TOKEN is set)
     let linkedinResult = {
       posted: false,
       postUrl: customUrl,
       shareIntentUrl: buildLinkedInShareIntentUrl(title, text),
     };
     if (autoPostLinkedIn) {
-      linkedinResult = await postToLinkedInProfile({ title, text, url: customUrl });
+      linkedinResult = await postToLinkedInProfile({
+        title,
+        text,
+        url: customUrl,
+        images: rawImages,
+      });
     }
 
-    // 2. Dispatch GitHub Action (sync-linkedin.yml) to commit public/data/writings.json -> Vercel redeploy
+    // 2. Commit uploaded images into public/images/posts/ so client_payload stays lightweight
+    const persistedImages = [];
+    const batchStamp = Date.now();
+    for (let i = 0; i < rawImages.length; i++) {
+      const img = rawImages[i].trim();
+      if (img.startsWith("data:image/")) {
+        const committedPath = await commitImageToGitHub(
+          githubToken,
+          img,
+          `post-${batchStamp}-${i + 1}`
+        );
+        if (committedPath) persistedImages.push(committedPath);
+      } else if (/^(https?:\/\/|\/)/i.test(img)) {
+        persistedImages.push(img);
+      }
+    }
+
+    // 3. Dispatch GitHub Action (sync-linkedin.yml) to update public/data/writings.json -> Vercel redeploy
     const dispatchRes = await fetch(
       `https://api.github.com/repos/${GITHUB_REPO}/dispatches`,
       {
@@ -106,6 +163,7 @@ export default async function handler(req, res) {
             text,
             url: linkedinResult.postUrl || customUrl,
             category,
+            images: persistedImages,
           },
         }),
       }
@@ -125,8 +183,8 @@ export default async function handler(req, res) {
       linkedinPostUrl: linkedinResult.postUrl || customUrl,
       shareIntentUrl: linkedinResult.shareIntentUrl,
       writing: {
-        id: `pending-${Date.now()}`,
-        number: "NEW",
+        id: `pending-${batchStamp}`,
+        number: "01",
         title,
         highlight: "",
         category,
@@ -134,6 +192,7 @@ export default async function handler(req, res) {
         readTime: `${Math.max(1, Math.ceil(words / 180))} min read`,
         excerpt: text,
         linkedinUrl: linkedinResult.postUrl || customUrl,
+        images: rawImages.length > 0 ? rawImages : persistedImages,
       },
     });
   } catch (err) {

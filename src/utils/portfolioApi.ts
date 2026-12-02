@@ -22,6 +22,8 @@ export interface WritingEntry {
   readTime: string;
   excerpt: string;
   linkedinUrl?: string;
+  images?: string[];
+  imageUrl?: string;
 }
 
 const OWNER_PIN_HASH =
@@ -246,6 +248,7 @@ export async function publishWritingAndLinkedIn(
     excerpt: string;
     linkedinUrl?: string;
     autoPostLinkedIn?: boolean;
+    images?: string[];
   },
   ownerPassword: string
 ): Promise<PublishWritingResult> {
@@ -274,6 +277,7 @@ export async function createWritingOnServer(
     category: string;
     excerpt: string;
     linkedinUrl?: string;
+    images?: string[];
   },
   ownerPassword: string
 ): Promise<WritingEntry> {

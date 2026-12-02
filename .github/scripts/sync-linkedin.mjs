@@ -52,6 +52,13 @@ const excerpt = rawText || rawTitle;
 const title = rawTitle || "LinkedIn Post";
 const category = String(payload.category || "").trim() || "LinkedIn Post";
 const highlight = String(payload.highlight || "").trim();
+const images = Array.isArray(payload.images)
+  ? payload.images.filter((v) => typeof v === "string" && v.trim()).slice(0, 4)
+  : typeof payload.imageUrl === "string" && payload.imageUrl.trim()
+  ? [payload.imageUrl.trim()]
+  : typeof payload.image === "string" && payload.image.trim()
+  ? [payload.image.trim()]
+  : [];
 
 const isDuplicate = existing.some(
   (item) =>
@@ -64,7 +71,6 @@ if (isDuplicate) {
   process.exit(0);
 }
 
-const nextNum = String(existing.length + 1).padStart(2, "0");
 const words = excerpt.split(/\s+/).filter(Boolean).length;
 const readTime =
   String(payload.readTime || "").trim() ||
@@ -75,7 +81,7 @@ const date =
 
 const newEntry = {
   id: `li-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
-  number: nextNum,
+  number: "01",
   title,
   highlight,
   category,
@@ -83,9 +89,14 @@ const newEntry = {
   readTime,
   excerpt,
   linkedinUrl,
+  ...(images.length > 0 ? { images } : {}),
 };
 
-const nextList = [newEntry, ...existing].slice(0, 3);
+const nextList = [newEntry, ...existing].slice(0, 3).map((item, idx) => ({
+  ...item,
+  number: String(idx + 1).padStart(2, "0"),
+}));
+
 fs.mkdirSync(path.dirname(WRITINGS_PATH), { recursive: true });
 fs.writeFileSync(WRITINGS_PATH, JSON.stringify(nextList, null, 2) + "\n");
-console.log(`Added LinkedIn entry ${nextNum}: ${title}`);
+console.log(`Added LinkedIn entry ${newEntry.number}: ${title}`);

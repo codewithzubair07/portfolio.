@@ -11,11 +11,13 @@ const ROOT_DIR = path.resolve(__dirname, "..");
 const DATA_DIR = path.join(__dirname, "data");
 const PUBLIC_DATA_DIR = path.join(ROOT_DIR, "public", "data");
 const UPLOAD_DIR = path.join(ROOT_DIR, "public", "media", "vlogs");
+const POST_IMG_DIR = path.join(ROOT_DIR, "public", "images", "posts");
 const DIST_DIR = path.join(ROOT_DIR, "dist");
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(PUBLIC_DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+fs.mkdirSync(POST_IMG_DIR, { recursive: true });
 
 const PORT = Number(process.env.PORT || 3001);
 const OWNER_PIN_HASH = (
@@ -51,9 +53,16 @@ db.exec(`
     read_time TEXT NOT NULL,
     excerpt TEXT NOT NULL,
     linkedin_url TEXT,
+    images_json TEXT,
     created_at INTEGER NOT NULL
   );
 `);
+
+try {
+  db.exec("ALTER TABLE writings ADD COLUMN images_json TEXT");
+} catch {
+  // Column already exists
+}
 
 function mapVlogRow(row) {
   return {
@@ -70,6 +79,17 @@ function mapVlogRow(row) {
 }
 
 function mapWritingRow(row) {
+  let images;
+  if (typeof row.images_json === "string" && row.images_json.trim()) {
+    try {
+      const parsed = JSON.parse(row.images_json);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        images = parsed;
+      }
+    } catch {
+      // Ignore malformed json
+    }
+  }
   return {
     id: row.id,
     number: row.number,
@@ -80,13 +100,40 @@ function mapWritingRow(row) {
     readTime: row.read_time,
     excerpt: row.excerpt,
     linkedinUrl: row.linkedin_url || undefined,
+    ...(images ? { images } : {}),
   };
+}
+
+function saveLocalPostImages(rawImages) {
+  if (!Array.isArray(rawImages)) return [];
+  const saved = [];
+  const stamp = Date.now();
+  for (let i = 0; i < Math.min(4, rawImages.length); i++) {
+    const img = typeof rawImages[i] === "string" ? rawImages[i].trim() : "";
+    if (!img) continue;
+    const match = /^data:image\/(jpeg|jpg|png|webp|gif);base64,(.+)$/i.exec(img);
+    if (match) {
+      const ext = match[1].toLowerCase() === "jpeg" ? "jpg" : match[1].toLowerCase();
+      const fileName = `post-${stamp}-${i + 1}.${ext}`;
+      fs.writeFileSync(path.join(POST_IMG_DIR, fileName), Buffer.from(match[2], "base64"));
+      saved.push(`/images/posts/${fileName}`);
+    } else if (/^(https?:\/\/|\/)/i.test(img)) {
+      saved.push(img);
+    }
+  }
+  return saved;
 }
 
 // Keep static public/data/*.json synced so git push updates Vercel automatically
 function syncPublicJson() {
   const vlogs = db.prepare("SELECT * FROM vlogs ORDER BY created_at DESC").all().map(mapVlogRow);
-  const writings = db.prepare("SELECT * FROM writings ORDER BY created_at DESC").all().map(mapWritingRow);
+  const writings = db
+    .prepare("SELECT * FROM writings ORDER BY created_at DESC LIMIT 3")
+    .all()
+    .map((row, idx) => ({
+      ...mapWritingRow(row),
+      number: String(idx + 1).padStart(2, "0"),
+    }));
   fs.writeFileSync(path.join(PUBLIC_DATA_DIR, "vlogs.json"), JSON.stringify(vlogs, null, 2) + "\n");
   fs.writeFileSync(path.join(PUBLIC_DATA_DIR, "writings.json"), JSON.stringify(writings, null, 2) + "\n");
 }
@@ -130,11 +177,12 @@ if (writingCount && writingCount.cnt === 0 && fs.existsSync(publicWritingsPath))
     const items = JSON.parse(fs.readFileSync(publicWritingsPath, "utf-8"));
     if (Array.isArray(items)) {
       const insertWriting = db.prepare(`
-        INSERT OR IGNORE INTO writings (id, number, title, highlight, category, date, read_time, excerpt, linkedin_url, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT OR IGNORE INTO writings (id, number, title, highlight, category, date, read_time, excerpt, linkedin_url, images_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       const now = Date.now();
       items.forEach((item, idx) => {
+        const imgs = Array.isArray(item.images) ? item.images : item.imageUrl ? [item.imageUrl] : [];
         insertWriting.run(
           item.id,
           item.number || "01",
@@ -145,6 +193,7 @@ if (writingCount && writingCount.cnt === 0 && fs.existsSync(publicWritingsPath))
           item.readTime || "2 min read",
           item.excerpt || "",
           item.linkedinUrl || null,
+          imgs.length > 0 ? JSON.stringify(imgs) : null,
           now - idx * 1000
         );
       });
@@ -434,7 +483,7 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 401, { error: "Owner authentication required." });
         return;
       }
-      const body = await readJsonBody(req);
+      const body = await readJsonBody(req, 12 * 1024 * 1024);
       const rawTitle = typeof body.title === "string" ? body.title.trim() : "";
       const rawText =
         typeof body.excerpt === "string"
@@ -455,6 +504,9 @@ const server = http.createServer(async (req, res) => {
           ? body.linkedinUrl.trim()
           : "https://www.linkedin.com/in/juber-quraishi-362215319";
       const autoPostLinkedIn = body.autoPostLinkedIn !== false;
+      const rawImages = Array.isArray(body.images)
+        ? body.images.filter((v) => typeof v === "string" && v.trim()).slice(0, 4)
+        : [];
 
       let linkedinResult = {
         posted: false,
@@ -466,9 +518,11 @@ const server = http.createServer(async (req, res) => {
           title: rawTitle,
           text: rawText,
           url: customUrl,
+          images: rawImages,
         });
       }
 
+      const savedImages = saveLocalPostImages(rawImages);
       const cntRow = db.prepare("SELECT COUNT(*) as cnt FROM writings").get();
       const nextNum = (cntRow?.cnt || 0) + 1;
       const id = `li-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
@@ -478,9 +532,21 @@ const server = http.createServer(async (req, res) => {
       const readTime = `${Math.max(1, Math.ceil(words / 180))} min read`;
 
       db.prepare(`
-        INSERT INTO writings (id, number, title, highlight, category, date, read_time, excerpt, linkedin_url, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(id, number, rawTitle, "", category, date, readTime, rawText, linkedinResult.postUrl || customUrl, Date.now());
+        INSERT INTO writings (id, number, title, highlight, category, date, read_time, excerpt, linkedin_url, images_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        number,
+        rawTitle,
+        "",
+        category,
+        date,
+        readTime,
+        rawText,
+        linkedinResult.postUrl || customUrl,
+        savedImages.length > 0 ? JSON.stringify(savedImages) : null,
+        Date.now()
+      );
 
       syncPublicJson();
       const created = db.prepare("SELECT * FROM writings WHERE id = ?").get(id);
@@ -495,7 +561,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === "/api/writings" && req.method === "GET") {
-      const rows = db.prepare("SELECT * FROM writings ORDER BY created_at DESC").all();
+      const rows = db.prepare("SELECT * FROM writings ORDER BY created_at DESC LIMIT 3").all();
       sendJson(res, 200, { writings: rows.map(mapWritingRow) });
       return;
     }
@@ -505,7 +571,7 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 401, { error: "Unauthorized. Valid owner password or webhook secret required." });
         return;
       }
-      const body = await readJsonBody(req);
+      const body = await readJsonBody(req, 12 * 1024 * 1024);
       const rawText =
         typeof body.excerpt === "string"
           ? body.excerpt.trim()
@@ -524,6 +590,12 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      const rawImages = Array.isArray(body.images)
+        ? body.images.filter((v) => typeof v === "string" && v.trim()).slice(0, 4)
+        : typeof body.imageUrl === "string" && body.imageUrl.trim()
+        ? [body.imageUrl.trim()]
+        : [];
+      const savedImages = saveLocalPostImages(rawImages);
       const cntRow = db.prepare("SELECT COUNT(*) as cnt FROM writings").get();
       const nextNum = (cntRow?.cnt || 0) + 1;
       const id = `li-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
@@ -547,14 +619,37 @@ const server = http.createServer(async (req, res) => {
           : "https://www.linkedin.com/in/juber-quraishi-362215319";
 
       db.prepare(`
-        INSERT INTO writings (id, number, title, highlight, category, date, read_time, excerpt, linkedin_url, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(id, number, rawTitle, highlight, category, date, readTime, rawText || rawTitle, linkedinUrl, Date.now());
+        INSERT INTO writings (id, number, title, highlight, category, date, read_time, excerpt, linkedin_url, images_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        number,
+        rawTitle,
+        highlight,
+        category,
+        date,
+        readTime,
+        rawText || rawTitle,
+        linkedinUrl,
+        savedImages.length > 0 ? JSON.stringify(savedImages) : null,
+        Date.now()
+      );
 
       syncPublicJson();
       const created = db.prepare("SELECT * FROM writings WHERE id = ?").get(id);
       sendJson(res, 201, { writing: mapWritingRow(created) });
       return;
+    }
+
+    if (pathname.startsWith("/images/posts/") && req.method === "GET") {
+      const safeName = path.basename(decodeURIComponent(pathname.slice("/images/posts/".length)));
+      const filePath = path.join(POST_IMG_DIR, safeName);
+      if (safeName && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+        const ext = path.extname(filePath).toLowerCase();
+        res.writeHead(200, { "Content-Type": MIME_MAP[ext] || "application/octet-stream" });
+        fs.createReadStream(filePath).pipe(res);
+        return;
+      }
     }
 
     if (pathname.startsWith("/api/writings/") && req.method === "DELETE") {
