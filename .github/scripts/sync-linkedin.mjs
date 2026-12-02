@@ -85,7 +85,7 @@ const newEntry = {
   linkedinUrl,
 };
 
-const nextList = [newEntry, ...existing];
+const nextList = [newEntry, ...existing].slice(0, 3);
 fs.mkdirSync(path.dirname(WRITINGS_PATH), { recursive: true });
 fs.writeFileSync(WRITINGS_PATH, JSON.stringify(nextList, null, 2) + "\n");
 console.log(`Added LinkedIn entry ${nextNum}: ${title}`);
