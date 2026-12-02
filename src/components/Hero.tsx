@@ -110,13 +110,13 @@ export const Hero: React.FC<HeroProps> = ({
             </div>
 
             {/* Compact Telemetry Strip */}
-            <div className="w-full grid grid-cols-2 sm:grid-cols-4 border-2 border-px-border bg-px-surface shadow-px-sm">
+            <div className="w-full grid grid-cols-2 sm:grid-cols-4 border-2 border-px-border bg-px-surface shadow-px">
               {HIGHLIGHTS.map((item, idx) => {
                 const Icon = item.icon;
                 return (
                   <div
                     key={item.label}
-                    className={`p-3 sm:p-3.5 ${
+                    className={`group p-3 sm:p-3.5 hover:bg-px-alt transition-colors ${
                       idx > 0 ? "border-t-2 sm:border-t-0 sm:border-l-2 border-px-border" : ""
                     } ${idx === 1 ? "border-l-2 border-t-0" : ""} ${
                       idx === 3 ? "border-l-2" : ""
@@ -126,9 +126,9 @@ export const Hero: React.FC<HeroProps> = ({
                       <span className="font-mono text-[10px] uppercase tracking-wider">
                         {item.label}
                       </span>
-                      <Icon className="w-3.5 h-3.5 text-px-accent" />
+                      <Icon className="w-3.5 h-3.5 text-px-accent group-hover:scale-110 transition-transform" />
                     </div>
-                    <div className="font-display font-bold text-lg sm:text-xl text-px-ink tabular-nums">
+                    <div className="font-display font-bold text-lg sm:text-xl text-px-ink group-hover:text-px-accent transition-colors tabular-nums">
                       {item.value}
                     </div>
                   </div>

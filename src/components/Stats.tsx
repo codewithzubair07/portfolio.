@@ -41,24 +41,31 @@ export const Stats: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {STATS.map((stat) => (
-            <div
-              key={stat.label}
-              className="px-box-sm p-6 bg-px-bg flex flex-col justify-between"
-            >
-              <div>
-                <div className="font-display font-bold text-4xl sm:text-5xl text-px-accent mb-3 tabular-nums">
-                  {stat.value}
+          {STATS.map((stat, idx) => {
+            const topStripe =
+              idx === 0 ? "bg-px-accent" : idx === 1 ? "bg-px-ok" : "bg-px-blue";
+            return (
+              <div
+                key={stat.label}
+                className="px-box-sm bg-px-bg flex flex-col justify-between overflow-hidden hover:-translate-y-0.5 transition-transform"
+              >
+                <div className={`h-1.5 w-full ${topStripe}`} />
+                <div className="p-6 flex-1 flex flex-col justify-between">
+                  <div>
+                    <div className="font-display font-bold text-4xl sm:text-5xl text-px-accent mb-3 tabular-nums">
+                      {stat.value}
+                    </div>
+                    <h3 className="font-mono text-base font-bold text-px-ink mb-2">
+                      {stat.label}
+                    </h3>
+                  </div>
+                  <p className="text-xs sm:text-sm text-px-muted leading-relaxed">
+                    {stat.description}
+                  </p>
                 </div>
-                <h3 className="font-mono text-base font-bold text-px-ink mb-2">
-                  {stat.label}
-                </h3>
               </div>
-              <p className="text-xs sm:text-sm text-px-muted leading-relaxed">
-                {stat.description}
-              </p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

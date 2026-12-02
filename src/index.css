@@ -57,10 +57,105 @@
   }
 }
 
-/* Subtle 1px bitmap grid dots */
+/* Subtle 1px bitmap grid dots with warm ambient highlight */
 .bg-pixel-dots {
-  background-image: radial-gradient(var(--px-hairline) 1.25px, transparent 1.25px);
-  background-size: 20px 20px;
+  background-image:
+    radial-gradient(circle at 75% 18%, rgba(224, 60, 40, 0.08), transparent 45%),
+    radial-gradient(circle at 18% 82%, rgba(35, 83, 184, 0.06), transparent 45%),
+    radial-gradient(var(--px-hairline) 1.25px, transparent 1.25px);
+  background-size: 100% 100%, 100% 100%, 20px 20px;
+}
+
+.dark .bg-pixel-dots {
+  background-image:
+    radial-gradient(circle at 75% 18%, rgba(255, 79, 58, 0.11), transparent 45%),
+    radial-gradient(circle at 18% 82%, rgba(107, 154, 255, 0.08), transparent 45%),
+    radial-gradient(var(--px-hairline) 1.25px, transparent 1.25px);
+  background-size: 100% 100%, 100% 100%, 20px 20px;
+}
+
+/* Holographic ID card sheen & barcode texture */
+@keyframes px-sheen-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+  }
+}
+
+.px-id-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.px-id-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--px-shadow);
+}
+
+.px-id-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.16),
+    transparent
+  );
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.px-id-card:hover::after {
+  animation: px-sheen-sweep 750ms ease-out;
+}
+
+.px-barcode {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--px-ink) 0px,
+    var(--px-ink) 2px,
+    transparent 2px,
+    transparent 4px,
+    var(--px-ink) 4px,
+    var(--px-ink) 5px,
+    transparent 5px,
+    transparent 8px,
+    var(--px-ink) 8px,
+    var(--px-ink) 11px,
+    transparent 11px,
+    transparent 13px
+  );
+  opacity: 0.72;
+}
+
+.px-perspective {
+  perspective: 1200px;
+}
+
+.px-flip-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.px-flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.px-flip-face {
+  grid-column-start: 1;
+  grid-row-start: 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.px-flip-back {
+  transform: rotateY(180deg);
 }
 
 /* Stepped pixel horizontal rule */

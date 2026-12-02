@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Sun, Moon, Volume2, VolumeX, Terminal, Menu, X } from "lucide-react";
 import { pixelAudio } from "../utils/pixelAudio";
@@ -19,7 +19,7 @@ const NAV_LINKS = [
   { num: "03", label: "Stack", id: "skills" },
   { num: "04", label: "Writing", id: "journal" },
   { num: "05", label: "Vlogs", id: "vlogs" },
-  { num: "06", label: "Lab", id: "explorations" },
+  { num: "06", label: "ID & Bio", id: "explorations" },
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -32,8 +32,27 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenPalette,
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const updateProgress = () => {
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      if (docHeight <= 0) {
+        setScrollProgress(0);
+        return;
+      }
+      setScrollProgress(Math.min(100, Math.max(0, (window.scrollY / docHeight) * 100)));
+    };
+    updateProgress();
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    window.addEventListener("resize", updateProgress);
+    return () => {
+      window.removeEventListener("scroll", updateProgress);
+      window.removeEventListener("resize", updateProgress);
+    };
+  }, [location.pathname]);
 
   const scrollTo = (id: string) => {
     pixelAudio.tick();
@@ -203,6 +222,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       )}
+
+      {/* Pixel Scroll Progress Track */}
+      <div className="h-[3px] w-full bg-px-hairline overflow-hidden">
+        <div
+          className="h-full bg-px-accent transition-[width] duration-75 ease-out"
+          style={{ width: `${scrollProgress}%` }}
+        />
+      </div>
     </header>
   );
 };
