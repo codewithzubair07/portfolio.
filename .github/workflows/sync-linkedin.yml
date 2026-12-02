@@ -1,0 +1,64 @@
+name: Sync LinkedIn Post to Portfolio
+
+on:
+  repository_dispatch:
+    types: [linkedin-post]
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Post or Article Headline
+        required: true
+        type: string
+      text:
+        description: Full LinkedIn Post / Article Body
+        required: true
+        type: string
+      url:
+        description: Direct Link to LinkedIn Post (Optional)
+        required: false
+        default: "https://www.linkedin.com/in/juber-quraishi-362215319"
+        type: string
+      category:
+        description: Entry Type
+        required: false
+        default: "LinkedIn Post"
+        type: choice
+        options:
+          - LinkedIn Post
+          - LinkedIn Article
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Append LinkedIn entry to public/data/writings.json
+        env:
+          CLIENT_PAYLOAD_JSON: ${{ toJson(github.event.client_payload) }}
+          MANUAL_TITLE: ${{ github.event.inputs.title }}
+          MANUAL_TEXT: ${{ github.event.inputs.text }}
+          MANUAL_URL: ${{ github.event.inputs.url }}
+          MANUAL_CATEGORY: ${{ github.event.inputs.category }}
+        run: node .github/scripts/sync-linkedin.mjs
+
+      - name: Commit and push updated writings catalog
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/data/writings.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(writing): sync latest LinkedIn post"
+          git push

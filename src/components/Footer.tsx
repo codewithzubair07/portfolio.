@@ -6,7 +6,7 @@ const CURRENT_YEAR = new Date().getFullYear();
 
 const SOCIAL_LINKS = [
   { name: "GitHub", href: "https://github.com/codewithzubair07" },
-  { name: "LinkedIn", href: "https://linkedin.com/in/codewithzubair07" },
+  { name: "LinkedIn", href: "https://www.linkedin.com/in/juber-quraishi-362215319" },
   { name: "Email", href: "mailto:qjuber066@gmail.com" },
   { name: "Call / WA", href: "tel:+918637069862" },
 ];

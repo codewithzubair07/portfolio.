@@ -15,162 +15,30 @@ import {
   ArrowLeft,
   Lock,
   Unlock,
-  Copy,
   Check,
   Share2,
-  Cloud,
+  Database,
 } from "lucide-react";
 import {
   AdaptiveVideoFrame,
   type VideoDimensions,
 } from "./AdaptiveVideoFrame";
 import {
-  encodeSharedVlog,
-  decodeSharedVlog,
-  loadCloudConfig,
-  saveCloudConfig,
-  isCloudConfigured,
-  uploadVideoToCloud,
-  type CloudConfig,
-} from "../utils/vlogShare";
-import {
   type VlogEntry,
-  loadSavedVlogs,
-  saveVlogList,
-  saveVideoBlob,
-  getVideoBlob,
-  deleteVideoBlob,
-} from "../utils/vlogStore";
+  verifyOwnerPassword,
+  fetchPublicVlogs,
+  fetchSingleVlog,
+  uploadVlogVideoToServer,
+  createVlogOnServer,
+  deleteVlogOnServer,
+} from "../utils/portfolioApi";
 import { pixelAudio } from "../utils/pixelAudio";
-
-const DEFAULT_VLOGS: VlogEntry[] = [
-  {
-    id: "default-ep-01",
-    episode: "EP.01",
-    title: "Inside Particle: 24/7 Voice AI Daemon on Ubuntu",
-    category: "AI Systems",
-    date: "Oct 2026",
-    duration: "04:20",
-    kind: "written",
-    isDefault: true,
-    script:
-      "Hey everyone — today I'm walking through how Particle runs 24/7 as a systemd daemon on Ubuntu. The biggest challenge wasn't calling Gemini or ElevenLabs, it was keeping end-to-end voice latency under 3 seconds while reading ChromaDB conversation history. Splitting Voxtral STT streaming from the memory fetch shaved over 1.1s off every turn.",
-  },
-  {
-    id: "default-ep-02",
-    episode: "EP.02",
-    title: "Shipping 168 Open-Source PRs: Debugging Real Codebases",
-    category: "Open Source",
-    date: "Sep 2026",
-    duration: "06:10",
-    kind: "written",
-    isDefault: true,
-    script:
-      "People often ask how you ramp up quickly across 102 repositories. My rule is simple: reproduce the failure locally with a minimal test first. Whether it was Rust mutation fuzzing in vero-audit-guard or fixing WebSocket reconnect leaks in Xconfess, reading existing test suites saves hours of guesswork.",
-  },
-  {
-    id: "default-ep-03",
-    episode: "EP.03",
-    title: "ProofLend Build Log: Zero-Knowledge Eligibility in 48 Hours",
-    category: "Hackathon",
-    date: "Aug 2026",
-    duration: "03:45",
-    kind: "written",
-    isDefault: true,
-    script:
-      "Quick hackathon devlog from MLH Midnight! We wanted borrowers to prove loan eligibility without leaking bank statements. Using Compact smart contracts, the client builds a private witness locally and sends only the cryptographic proof on-chain — placing Top 50 in the global AI track.",
-  },
-];
-
-const OWNER_PIN_HASH =
-  (import.meta.env.VITE_OWNER_PIN_HASH as string | undefined)?.trim().toLowerCase() ||
-  "d54b9bf4320c16608bb8f931b89d6e1e7146b5d8debac36c8123c2f395e980db";
-
-// Pure SHA-256 fallback in case window.crypto.subtle is unavailable on non-HTTPS LAN origins
-function sha256FallbackHex(ascii: string): string {
-  const rightRotate = (value: number, amount: number) =>
-    (value >>> amount) | (value << (32 - amount));
-  const mathPow = Math.pow;
-  const maxWord = mathPow(2, 32);
-  let result = "";
-  const words: number[] = [];
-  const asciiBitLength = ascii.length * 8;
-  const hash: number[] = [];
-  const k: number[] = [];
-  let primeCounter = 0;
-  const isComposite: Record<number, boolean> = {};
-  for (let candidate = 2; primeCounter < 64; candidate++) {
-    if (!isComposite[candidate]) {
-      for (let i = 0; i < 313; i += candidate) isComposite[i] = true;
-      hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
-      k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
-    }
-  }
-  const msg = ascii + "\x80";
-  let padded = msg;
-  while ((padded.length % 64) - 56) padded += "\x00";
-  for (let i = 0; i < padded.length; i++) {
-    const j = padded.charCodeAt(i);
-    if (j >> 8) return "";
-    words[i >> 2] |= j << (((3 - i) % 4) * 8);
-  }
-  words[words.length] = (asciiBitLength / maxWord) | 0;
-  words[words.length] = asciiBitLength;
-  for (let j = 0; j < words.length; ) {
-    const w = words.slice(j, (j += 16));
-    const oldHash = hash.slice(0);
-    for (let i = 0; i < 64; i++) {
-      const w15 = w[i - 15];
-      const w2 = w[i - 2];
-      const a = hash[0];
-      const e = hash[4];
-      const temp1 =
-        hash[7] +
-        (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
-        ((e & hash[5]) ^ (~e & hash[6])) +
-        k[i] +
-        (w[i] =
-          i < 16
-            ? w[i]
-            : (w[i - 16] +
-                (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
-                w[i - 7] +
-                (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) |
-              0);
-      const temp2 =
-        (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
-        ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
-      hash.unshift((temp1 + temp2) | 0);
-      hash.pop();
-      hash[4] = (hash[4] + temp1) | 0;
-    }
-    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
-  }
-  for (let i = 0; i < 8; i++) {
-    for (let j = 3; j + 1; j--) {
-      const b = (hash[i] >> (j * 8)) & 255;
-      result += (b < 16 ? "0" : "") + b.toString(16);
-    }
-  }
-  return result;
-}
-
-async function sha256Hex(input: string): Promise<string> {
-  if (typeof crypto !== "undefined" && crypto.subtle) {
-    const bytes = new TextEncoder().encode(input);
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    return Array.from(new Uint8Array(digest))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-  }
-  return sha256FallbackHex(input);
-}
 
 function isDirectVideoSrc(url?: string): boolean {
   if (!url) return false;
   return (
     url.startsWith("/") ||
-    url.includes("/video/upload/") ||
+    url.includes("/media/vlogs/") ||
     /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url)
   );
 }
@@ -180,44 +48,10 @@ interface VlogsProps {
   initialVlogId?: string;
 }
 
-interface InitialWatchState {
-  active: VlogEntry | null;
-  missing: boolean;
-}
-
-function resolveInitialWatchState(initialVlogId?: string): InitialWatchState {
-  if (typeof window === "undefined") {
-    return { active: null, missing: false };
-  }
-  const params = new URLSearchParams(window.location.search);
-  const watchToken = params.get("watch") || params.get("v");
-  if (watchToken) {
-    const decoded = decodeSharedVlog(watchToken);
-    if (decoded) {
-      return {
-        active: {
-          id: `shared-${watchToken.slice(0, 12)}`,
-          episode: "SHARED",
-          title: decoded.t,
-          category: decoded.c,
-          date: decoded.d,
-          duration: decoded.du,
-          script: decoded.s,
-          kind: decoded.u ? "video" : "written",
-          externalVideoUrl: decoded.u,
-          isDefault: true,
-        },
-        missing: false,
-      };
-    }
-    return { active: null, missing: true };
-  }
-
-  const targetId = initialVlogId || params.get("vlog") || undefined;
-  if (!targetId) return { active: null, missing: false };
-  const saved = loadSavedVlogs();
-  const found = [...saved, ...DEFAULT_VLOGS].find((v) => v.id === targetId) || null;
-  return { active: found, missing: !found };
+function resolveTargetVlogId(initialVlogId?: string): string | undefined {
+  if (initialVlogId) return initialVlogId;
+  if (typeof window === "undefined") return undefined;
+  return new URLSearchParams(window.location.search).get("vlog") || undefined;
 }
 
 function formatSeconds(sec: number): string {
@@ -230,15 +64,20 @@ export const Vlogs: React.FC<VlogsProps> = ({
   standalone = false,
   initialVlogId,
 }) => {
-  // Starts locked on every visit/reload so owner password is always requested
-  const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(false);
+  // Always starts locked on page load; verified password kept only in React state
+  const [ownerPassword, setOwnerPassword] = useState<string | null>(null);
+  const [backendWritable, setBackendWritable] = useState<boolean>(true);
+  const ownerUnlocked = ownerPassword !== null;
   const [showLockPrompt, setShowLockPrompt] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
 
   const [tab, setTab] = useState<"feed" | "studio">("feed");
   const [filter, setFilter] = useState<"all" | "video" | "written">("all");
-  const [userVlogs, setUserVlogs] = useState<VlogEntry[]>(() => loadSavedVlogs());
+  const [vlogs, setVlogs] = useState<VlogEntry[]>([]);
+  const [loadingFeed, setLoadingFeed] = useState<boolean>(true);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   // Studio states
   const [title, setTitle] = useState("");
@@ -248,12 +87,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
   const [prompterMode, setPrompterMode] = useState(false);
   const [prompterPlaying, setPrompterPlaying] = useState(false);
   const [publishNotice, setPublishNotice] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [sharedId, setSharedId] = useState<string | null>(null);
-
-  // Cloud upload & generated share URL states
-  const [cloudCfg, setCloudCfg] = useState<CloudConfig>(() => loadCloudConfig());
-  const [showCloudSetup, setShowCloudSetup] = useState(false);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [uploadErr, setUploadErr] = useState<string | null>(null);
   const [generatedLink, setGeneratedLink] = useState<string | null>(null);
@@ -267,14 +101,9 @@ export const Vlogs: React.FC<VlogsProps> = ({
   const [recordedPreviewUrl, setRecordedPreviewUrl] = useState<string | null>(null);
   const [studioDims, setStudioDims] = useState<VideoDimensions | null>(null);
 
-  // Player Modal states (auto-opens via /?watch=<token>, /watch?v=<token>, /?vlog=<id>, or /vlogs/:vlogId)
-  const [activeVlog, setActiveVlog] = useState<VlogEntry | null>(
-    () => resolveInitialWatchState(initialVlogId).active
-  );
-  const [missingSharedNotice, setMissingSharedNotice] = useState<boolean>(
-    () => resolveInitialWatchState(initialVlogId).missing
-  );
-  const [modalVideoUrl, setModalVideoUrl] = useState<string | null>(null);
+  // Player Modal states
+  const [activeVlog, setActiveVlog] = useState<VlogEntry | null>(null);
+  const [missingSharedNotice, setMissingSharedNotice] = useState<boolean>(false);
   const [modalDims, setModalDims] = useState<VideoDimensions | null>(null);
 
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -284,10 +113,45 @@ export const Vlogs: React.FC<VlogsProps> = ({
   const prompterBoxRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Public visitors only see published/default vlogs; owner sees local drafts too
-  const allVlogs = ownerUnlocked ? [...userVlogs, ...DEFAULT_VLOGS] : DEFAULT_VLOGS;
   const visibleVlogs =
-    filter === "all" ? allVlogs : allVlogs.filter((v) => v.kind === filter);
+    filter === "all" ? vlogs : vlogs.filter((v) => v.kind === filter);
+
+  // Load public vlog catalog from SQLite database for EVERY visitor
+  useEffect(() => {
+    let cancelled = false;
+    fetchPublicVlogs()
+      .then((list) => {
+        if (cancelled) return;
+        setVlogs(list);
+        setLoadingFeed(false);
+        const targetId = resolveTargetVlogId(initialVlogId);
+        if (targetId) {
+          const match = list.find((v) => v.id === targetId);
+          if (match) {
+            setActiveVlog(match);
+          } else {
+            fetchSingleVlog(targetId)
+              .then((single) => {
+                if (cancelled) return;
+                if (single) setActiveVlog(single);
+                else setMissingSharedNotice(true);
+              })
+              .catch(() => {
+                if (!cancelled) setMissingSharedNotice(true);
+              });
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoadingFeed(false);
+          setServerError("Backend server offline. Start with 'npm run dev' or 'npm start'.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialVlogId]);
 
   useEffect(() => {
     if (!recording) return;
@@ -319,26 +183,6 @@ export const Vlogs: React.FC<VlogsProps> = ({
     };
   }, [recordedPreviewUrl]);
 
-  useEffect(() => {
-    return () => {
-      if (modalVideoUrl) URL.revokeObjectURL(modalVideoUrl);
-    };
-  }, [modalVideoUrl]);
-
-  // Hydrate recorded IndexedDB clip when modal opens (including direct shared links)
-  useEffect(() => {
-    if (!activeVlog?.hasLocalBlob) return;
-    let cancelled = false;
-    getVideoBlob(activeVlog.id).then((blob) => {
-      if (!cancelled && blob) {
-        setModalVideoUrl(URL.createObjectURL(blob));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeVlog?.id, activeVlog?.hasLocalBlob]);
-
   const stopCamera = () => {
     if (recorderRef.current && recorderRef.current.state === "recording") {
       recorderRef.current.stop();
@@ -356,28 +200,35 @@ export const Vlogs: React.FC<VlogsProps> = ({
   const handleUnlockAttempt = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    const entered = pinInput.trim();
+    if (!entered) return;
 
-    const hashed = await sha256Hex(pinInput.trim());
-    if (hashed === OWNER_PIN_HASH) {
-      unlockSession();
-    } else {
+    setVerifying(true);
+    try {
+      const result = await verifyOwnerPassword(entered);
+      if (result.ok) {
+        pixelAudio.ship();
+        setOwnerPassword(entered);
+        setBackendWritable(result.backendWritable);
+        setShowLockPrompt(false);
+        setPinInput("");
+        setTab(result.backendWritable ? "studio" : "feed");
+      } else {
+        pixelAudio.error();
+        setAuthError("Incorrect owner password.");
+      }
+    } catch {
       pixelAudio.error();
-      setAuthError("Incorrect owner password.");
+      setAuthError("Could not reach backend auth server.");
+    } finally {
+      setVerifying(false);
     }
-  };
-
-  const unlockSession = () => {
-    pixelAudio.ship();
-    setOwnerUnlocked(true);
-    setShowLockPrompt(false);
-    setPinInput("");
-    setTab("studio");
   };
 
   const lockSession = () => {
     pixelAudio.tick();
     stopCamera();
-    setOwnerUnlocked(false);
+    setOwnerPassword(null);
     setTab("feed");
   };
 
@@ -403,7 +254,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
       }, 30);
     } catch {
       setCamError(
-        "Camera or mic permission denied/unavailable. You can still write a vlog, upload a clip, or link a video."
+        "Camera or mic permission denied/unavailable. You can still write a vlog, upload a clip, or paste a video link."
       );
     }
   };
@@ -473,222 +324,128 @@ export const Vlogs: React.FC<VlogsProps> = ({
     pixelAudio.blip(580);
   };
 
-  const buildPublicShareUrl = (vlog: VlogEntry, overrideVideoUrl?: string): string => {
-    const videoUrl = overrideVideoUrl ?? vlog.externalVideoUrl;
-    if (videoUrl || vlog.kind === "written") {
-      const token = encodeSharedVlog({
-        t: vlog.title,
-        c: vlog.category,
-        d: vlog.date,
-        du: vlog.duration,
-        s: vlog.script,
-        u: videoUrl,
-      });
-      return `${window.location.origin}/?watch=${token}`;
-    }
-    return `${window.location.origin}/?vlog=${encodeURIComponent(vlog.id)}`;
-  };
-
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ownerUnlocked) return;
+    if (!ownerPassword) return;
     setUploadErr(null);
 
     const cleanTitle = title.trim();
     const cleanScript = script.trim();
     if (!cleanTitle || (!cleanScript && !recordedBlob && !externalUrl.trim())) {
       pixelAudio.error();
-      setPublishNotice("Add a title and either write a vlog script or attach/record video.");
+      setPublishNotice("Add a title and either write a script or attach/record video.");
       return;
     }
 
-    const id = `vlog-${Date.now()}`;
-    let cloudVideoUrl = externalUrl.trim() || undefined;
+    let videoUrl = externalUrl.trim() || undefined;
 
-    if (recordedBlob && !cloudVideoUrl && isCloudConfigured(cloudCfg)) {
+    if (recordedBlob && !videoUrl) {
       try {
         setUploadPct(0);
-        cloudVideoUrl = await uploadVideoToCloud(recordedBlob, cloudCfg, (pct) =>
+        videoUrl = await uploadVlogVideoToServer(recordedBlob, ownerPassword, (pct) =>
           setUploadPct(pct)
         );
       } catch (err) {
         setUploadPct(null);
         pixelAudio.error();
-        setUploadErr(
-          err instanceof Error ? err.message : "Could not upload video to cloud."
-        );
+        setUploadErr(err instanceof Error ? err.message : "Upload failed.");
         return;
       } finally {
         setUploadPct(null);
       }
     }
 
-    const hasVideo = Boolean(recordedBlob || cloudVideoUrl);
-    const nextNum = allVlogs.length + 1;
-    const episodeLabel = `EP.${String(nextNum).padStart(2, "0")}`;
+    const duration = recordedBlob
+      ? recSeconds > 0
+        ? formatSeconds(recSeconds)
+        : "VIDEO"
+      : videoUrl
+      ? "VIDEO"
+      : `${Math.max(1, Math.ceil(cleanScript.split(/\s+/).length / 130))} min read`;
 
-    if (recordedBlob) {
-      await saveVideoBlob(id, recordedBlob);
+    try {
+      const saved = await createVlogOnServer(
+        {
+          title: cleanTitle,
+          category: category.trim() || "Devlog",
+          duration,
+          script: cleanScript || "Recorded video episode.",
+          externalVideoUrl: videoUrl,
+        },
+        ownerPassword
+      );
+
+      setVlogs((prev) => [saved, ...prev]);
+
+      const shareUrl = `${window.location.origin}/?vlog=${encodeURIComponent(saved.id)}`;
+      setGeneratedLink(shareUrl);
+      navigator.clipboard?.writeText(shareUrl).catch(() => {});
+
+      stopCamera();
+      setTitle("");
+      setScript("");
+      setExternalUrl("");
+      setRecordedBlob(null);
+      if (recordedPreviewUrl) {
+        URL.revokeObjectURL(recordedPreviewUrl);
+        setRecordedPreviewUrl(null);
+      }
+      setRecSeconds(0);
+      setPrompterMode(false);
+      setPrompterPlaying(false);
+      setPublishNotice(
+        `Saved ${saved.episode} to public/data/vlogs.json & public/media/vlogs! Run git push to publish to juberquraishi.dev.`
+      );
+      pixelAudio.ship();
+      setTab("feed");
+    } catch (err) {
+      pixelAudio.error();
+      setUploadErr(err instanceof Error ? err.message : "Failed saving vlog.");
     }
-
-    const entry: VlogEntry = {
-      id,
-      episode: episodeLabel,
-      title: cleanTitle,
-      category: category.trim() || "Devlog",
-      date: new Date().toLocaleDateString("en-US", {
-        month: "short",
-        year: "numeric",
-      }),
-      duration: recordedBlob
-        ? recSeconds > 0
-          ? formatSeconds(recSeconds)
-          : "VIDEO"
-        : cloudVideoUrl
-        ? "VIDEO"
-        : `${Math.max(1, Math.ceil(cleanScript.split(/\s+/).length / 130))} min read`,
-      script:
-        cleanScript ||
-        "Recorded video episode — no additional written script attached.",
-      kind: hasVideo ? "video" : "written",
-      hasLocalBlob: Boolean(recordedBlob),
-      externalVideoUrl: cloudVideoUrl,
-    };
-
-    const nextList = [entry, ...userVlogs];
-    setUserVlogs(nextList);
-    saveVlogList(nextList);
-
-    const shareUrl = buildPublicShareUrl(entry);
-    setGeneratedLink(shareUrl);
-    navigator.clipboard?.writeText(shareUrl).catch(() => {});
-
-    stopCamera();
-    setTitle("");
-    setScript("");
-    setExternalUrl("");
-    setRecordedBlob(null);
-    if (recordedPreviewUrl) {
-      URL.revokeObjectURL(recordedPreviewUrl);
-      setRecordedPreviewUrl(null);
-    }
-    setRecSeconds(0);
-    setPrompterMode(false);
-    setPrompterPlaying(false);
-    setPublishNotice(
-      cloudVideoUrl || entry.kind === "written"
-        ? `Published ${episodeLabel}! Public watch link generated & copied.`
-        : `Saved ${episodeLabel} locally. Connect Cloud Upload to share video clips publicly across devices.`
-    );
-    pixelAudio.ship();
-    setTab("feed");
   };
 
   const openVlog = (vlog: VlogEntry) => {
     pixelAudio.blip(520);
-    if (modalVideoUrl) {
-      URL.revokeObjectURL(modalVideoUrl);
-      setModalVideoUrl(null);
-    }
     setModalDims(null);
     setActiveVlog(vlog);
   };
 
   const shareVlogLink = async (vlog: VlogEntry) => {
-    setUploadErr(null);
-    let targetVlog = vlog;
-
-    // If sharing a local video recording and Cloud is configured, upload first so the link works for anyone
-    if (vlog.hasLocalBlob && !vlog.externalVideoUrl && ownerUnlocked) {
-      if (isCloudConfigured(cloudCfg)) {
-        const blob = await getVideoBlob(vlog.id);
-        if (blob) {
-          try {
-            setUploadPct(0);
-            const cdnUrl = await uploadVideoToCloud(blob, cloudCfg, (pct) =>
-              setUploadPct(pct)
-            );
-            targetVlog = { ...vlog, externalVideoUrl: cdnUrl };
-            const updated = userVlogs.map((v) =>
-              v.id === vlog.id ? targetVlog : v
-            );
-            setUserVlogs(updated);
-            saveVlogList(updated);
-            if (activeVlog?.id === vlog.id) {
-              setActiveVlog(targetVlog);
-            }
-          } catch (err) {
-            setUploadPct(null);
-            pixelAudio.error();
-            setUploadErr(
-              err instanceof Error ? err.message : "Cloud upload failed."
-            );
-            return;
-          } finally {
-            setUploadPct(null);
-          }
-        }
-      } else {
-        setShowCloudSetup(true);
-        setPublishNotice(
-          "Configure free Cloudinary Cloud Name + Unsigned Preset in Owner Studio so recorded clips play on everyone's link."
-        );
-      }
-    }
-
-    const shareUrl = buildPublicShareUrl(targetVlog);
+    const shareUrl = `${window.location.origin}/?vlog=${encodeURIComponent(vlog.id)}`;
     setGeneratedLink(shareUrl);
     pixelAudio.blip(620);
 
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `${targetVlog.episode}: ${targetVlog.title}`,
-          text: targetVlog.script.slice(0, 120),
+          title: `${vlog.episode}: ${vlog.title}`,
+          text: vlog.script.slice(0, 120),
           url: shareUrl,
         });
-        setSharedId(targetVlog.id);
-        window.setTimeout(() => setSharedId(null), 2200);
+        setSharedId(vlog.id);
+        window.setTimeout(() => setSharedId(null), 2000);
         return;
       } catch {
         // Fallback cleanly to clipboard copy
       }
     }
     navigator.clipboard?.writeText(shareUrl).catch(() => {});
-    setSharedId(targetVlog.id);
-    window.setTimeout(() => setSharedId(null), 2200);
+    setSharedId(vlog.id);
+    window.setTimeout(() => setSharedId(null), 2000);
   };
 
   const deleteVlog = async (id: string) => {
-    if (!ownerUnlocked) return;
+    if (!ownerPassword) return;
     pixelAudio.tick();
-    await deleteVideoBlob(id);
-    const updated = userVlogs.filter((v) => v.id !== id);
-    setUserVlogs(updated);
-    saveVlogList(updated);
-    if (activeVlog?.id === id) {
-      setActiveVlog(null);
+    try {
+      await deleteVlogOnServer(id, ownerPassword);
+      setVlogs((prev) => prev.filter((v) => v.id !== id));
+      if (activeVlog?.id === id) {
+        setActiveVlog(null);
+      }
+    } catch {
+      pixelAudio.error();
     }
-  };
-
-  const copyPublishSnippet = (vlog: VlogEntry) => {
-    const slug = `${vlog.episode.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${vlog.id}`;
-    const snippet: VlogEntry = {
-      id: vlog.id,
-      episode: vlog.episode,
-      title: vlog.title,
-      category: vlog.category,
-      date: vlog.date,
-      duration: vlog.duration,
-      kind: vlog.kind,
-      isDefault: true,
-      externalVideoUrl: vlog.externalVideoUrl || (vlog.hasLocalBlob ? `/vlogs/${slug}.webm` : undefined),
-      script: vlog.script,
-    };
-    navigator.clipboard?.writeText(JSON.stringify(snippet, null, 2)).catch(() => {});
-    pixelAudio.blip(640);
-    setCopiedId(vlog.id);
-    window.setTimeout(() => setCopiedId(null), 1800);
   };
 
   return (
@@ -715,8 +472,8 @@ export const Vlogs: React.FC<VlogsProps> = ({
             </h2>
             <p className="text-sm sm:text-base text-px-muted mt-3 max-w-xl leading-relaxed">
               {ownerUnlocked
-                ? "Owner session unlocked. Write scripts, record clips via camera/mic, and publish episodes."
-                : "Short engineering build logs, architecture walkthroughs, and hackathon stories."}
+                ? "Connected to your self-hosted SQLite database & media storage. Published vlogs appear immediately for every visitor."
+                : "Short engineering build logs, recorded walkthroughs, and architecture stories."}
             </p>
           </div>
 
@@ -749,7 +506,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
                   setAuthError(null);
                   setShowLockPrompt((v) => !v);
                 }}
-                title="Owner login to write & record vlogs"
+                title="Owner login to record & publish vlogs"
                 className="px-btn inline-flex items-center gap-1.5 px-3 py-2 bg-px-surface text-px-muted hover:text-px-ink font-mono text-[11px] font-bold uppercase cursor-pointer"
               >
                 <Lock className="w-3.5 h-3.5 text-px-accent" />
@@ -759,7 +516,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
           </div>
         </div>
 
-        {/* Owner Authentication Panel (always asks for owner password) */}
+        {/* Owner Password Prompt */}
         {!ownerUnlocked && showLockPrompt && (
           <form
             onSubmit={handleUnlockAttempt}
@@ -780,20 +537,23 @@ export const Vlogs: React.FC<VlogsProps> = ({
               />
               <button
                 type="submit"
-                className="px-btn px-4 py-2 bg-px-accent text-px-accent-ink font-mono text-xs font-bold uppercase cursor-pointer"
+                disabled={verifying}
+                className="px-btn px-4 py-2 bg-px-accent text-px-accent-ink font-mono text-xs font-bold uppercase cursor-pointer disabled:opacity-60"
               >
-                Unlock
+                {verifying ? "..." : "Unlock"}
               </button>
             </div>
             {authError && (
-              <p className="font-mono text-[11px] text-px-accent font-semibold">{authError}</p>
+              <p className="font-mono text-[11px] text-px-accent font-semibold">
+                {authError}
+              </p>
             )}
           </form>
         )}
 
-        {/* Controls Bar: Studio tab ONLY renders when standalone AND ownerUnlocked */}
+        {/* Controls Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-2 font-mono text-xs">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
             <button
               type="button"
               onClick={() => {
@@ -807,7 +567,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
                   : "bg-px-surface text-px-ink hover:bg-px-alt shadow-px-sm"
               }`}
             >
-              EPISODES ({allVlogs.length})
+              EPISODES ({vlogs.length})
             </button>
 
             {ownerUnlocked && (
@@ -829,24 +589,12 @@ export const Vlogs: React.FC<VlogsProps> = ({
                   <span>+ WRITE / RECORD VLOG</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    pixelAudio.tick();
-                    setShowCloudSetup((s) => !s);
-                  }}
-                  className={`px-3 py-2 border-2 border-px-border font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
-                    isCloudConfigured(cloudCfg)
-                      ? "bg-px-surface text-px-ok"
-                      : "bg-px-surface text-px-amber"
-                  }`}
-                  title="Configure cloud video hosting for public share links"
-                >
-                  <Cloud className="w-3.5 h-3.5" />
-                  <span>
-                    {isCloudConfigured(cloudCfg) ? "CLOUD READY" : "SETUP CLOUD"}
+                <span className="inline-flex items-center gap-1.5 px-3 py-2 border-2 border-px-border bg-px-surface font-bold text-[11px]">
+                  <Database className={`w-3.5 h-3.5 ${backendWritable ? "text-px-ok" : "text-px-amber"}`} />
+                  <span className={backendWritable ? "text-px-ok" : "text-px-amber"}>
+                    {backendWritable ? "LOCAL DB -> GIT SYNC READY" : "VERCEL CDN (RECORD LOCALLY & GIT PUSH)"}
                   </span>
-                </button>
+                </span>
               </>
             )}
           </div>
@@ -882,9 +630,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
 
         {missingSharedNotice && (
           <div className="mb-6 px-4 py-2.5 border-2 border-px-border bg-px-surface font-mono text-xs text-px-accent font-bold flex items-center justify-between">
-            <span>
-              &gt; That shared episode link was not found in the public catalog yet.
-            </span>
+            <span>&gt; That shared episode link was not found.</span>
             <button
               type="button"
               onClick={() => setMissingSharedNotice(false)}
@@ -895,68 +641,10 @@ export const Vlogs: React.FC<VlogsProps> = ({
           </div>
         )}
 
-        {ownerUnlocked && showCloudSetup && (
-          <div className="px-box-sm p-4 sm:p-5 mb-6 bg-px-surface space-y-3">
-            <div className="flex items-center justify-between gap-2 font-mono text-xs font-bold">
-              <span className="inline-flex items-center gap-2 text-px-ink">
-                <Cloud className="w-4 h-4 text-px-accent" />
-                CLOUD VIDEO HOSTING (CLOUDINARY UNSIGNED PRESET)
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowCloudSetup(false)}
-                className="text-px-muted hover:text-px-ink cursor-pointer"
-              >
-                [CLOSE]
-              </button>
-            </div>
-            <p className="font-mono text-[11px] text-px-muted leading-relaxed">
-              To let anyone watch videos you record or upload on your shared website link, add your free Cloudinary{" "}
-              <span className="text-px-ink font-semibold">Cloud Name</span> and{" "}
-              <span className="text-px-ink font-semibold">Unsigned Upload Preset</span> (Settings &rarr; Upload &rarr; Add upload preset &rarr; Signing mode: Unsigned).
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 font-mono text-xs">
-              <input
-                type="text"
-                value={cloudCfg.cloudName}
-                onChange={(e) => {
-                  const next = { ...cloudCfg, cloudName: e.target.value };
-                  setCloudCfg(next);
-                  saveCloudConfig(next);
-                }}
-                placeholder="Cloud Name (e.g. demo123)"
-                className="px-3 py-2 border-2 border-px-border bg-px-bg text-px-ink focus:outline-none"
-              />
-              <input
-                type="text"
-                value={cloudCfg.uploadPreset}
-                onChange={(e) => {
-                  const next = { ...cloudCfg, uploadPreset: e.target.value };
-                  setCloudCfg(next);
-                  saveCloudConfig(next);
-                }}
-                placeholder="Unsigned Upload Preset"
-                className="px-3 py-2 border-2 border-px-border bg-px-bg text-px-ink focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  pixelAudio.blip(600);
-                  saveCloudConfig(cloudCfg);
-                  setShowCloudSetup(false);
-                }}
-                className="px-btn px-4 py-2 bg-px-ink text-px-bg font-bold uppercase cursor-pointer"
-              >
-                Save Config
-              </button>
-            </div>
-          </div>
-        )}
-
         {uploadPct !== null && (
           <div className="mb-6 p-3 border-2 border-px-border bg-px-surface font-mono text-xs">
             <div className="flex items-center justify-between mb-1.5 font-bold text-px-ink">
-              <span>UPLOADING VIDEO TO CLOUD...</span>
+              <span>UPLOADING VIDEO TO YOUR SERVER...</span>
               <span className="text-px-accent">{uploadPct}%</span>
             </div>
             <div className="px-loader-track w-full h-4">
@@ -982,7 +670,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
           <div className="mb-6 p-3.5 border-2 border-px-border bg-px-surface font-mono text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-px-sm">
             <div className="min-w-0 flex-1">
               <span className="text-[10px] font-bold text-px-ok uppercase block mb-0.5">
-                SHAREABLE WEBSITE LINK GENERATED (COPIED):
+                PUBLIC VLOG LINK (ALSO LISTED IN PUBLIC DIRECTORY):
               </span>
               <div className="text-px-ink truncate select-all bg-px-bg px-2.5 py-1 border border-px-hairline">
                 {generatedLink}
@@ -1023,15 +711,23 @@ export const Vlogs: React.FC<VlogsProps> = ({
           </div>
         )}
 
-        {/* TAB 1: EPISODES FEED */}
+        {/* TAB 1: PUBLIC VLOG DIRECTORY */}
         {tab === "feed" || !ownerUnlocked ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {visibleVlogs.length === 0 ? (
-              <div className="md:col-span-3 px-box p-10 text-center font-mono text-xs text-px-muted">
-                No {filter} episodes published yet.
-              </div>
-            ) : (
-              visibleVlogs.map((vlog) => (
+          loadingFeed ? (
+            <div className="px-box p-10 text-center font-mono text-xs text-px-muted">
+              Loading vlogs from database...
+            </div>
+          ) : serverError ? (
+            <div className="px-box p-8 text-center font-mono text-xs text-px-accent">
+              {serverError}
+            </div>
+          ) : visibleVlogs.length === 0 ? (
+            <div className="px-box p-10 text-center font-mono text-xs text-px-muted">
+              No {filter === "all" ? "" : filter} vlogs published yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {visibleVlogs.map((vlog) => (
                 <article
                   key={vlog.id}
                   onClick={() => openVlog(vlog)}
@@ -1074,7 +770,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
                           e.stopPropagation();
                           shareVlogLink(vlog);
                         }}
-                        title="Copy direct shareable vlog link"
+                        title="Copy shareable vlog link"
                         className="inline-flex items-center gap-1 px-2 py-0.5 border border-px-hairline hover:border-px-border bg-px-bg text-px-ink hover:text-px-accent cursor-pointer"
                       >
                         {sharedId === vlog.id ? (
@@ -1091,11 +787,11 @@ export const Vlogs: React.FC<VlogsProps> = ({
                     </div>
                   </div>
                 </article>
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          )
         ) : (
-          /* TAB 2: OWNER-ONLY WRITE + RECORD STUDIO */
+          /* TAB 2: OWNER-ONLY RECORD + UPLOAD STUDIO */
           <form onSubmit={handlePublish} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-6 px-box overflow-hidden flex flex-col justify-between">
               <div>
@@ -1153,7 +849,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
                         <Camera className="w-8 h-8 mx-auto mb-2.5 text-[#efece4]/50" />
                         <p className="mb-1 text-[#efece4]">Owner Camera Standby</p>
                         <p className="text-[11px] leading-relaxed">
-                          Record live via camera/mic, upload a file, or write a script. Frame auto-fits any video aspect ratio.
+                          Record or upload a clip. Saves directly to your server database so every visitor sees it in Vlogs.
                         </p>
                       </div>
                     </div>
@@ -1229,7 +925,9 @@ export const Vlogs: React.FC<VlogsProps> = ({
                   {recordedPreviewUrl && (
                     <a
                       href={recordedPreviewUrl}
-                      download={`${(title.trim() || "juber-vlog").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.webm`}
+                      download={`${(title.trim() || "juber-vlog")
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, "-")}.webm`}
                       className="px-btn inline-flex items-center gap-1.5 px-3 py-2 bg-px-surface text-px-ink font-bold"
                     >
                       <Download className="w-3.5 h-3.5" />
@@ -1240,13 +938,13 @@ export const Vlogs: React.FC<VlogsProps> = ({
 
                 <div>
                   <label className="font-mono text-[10px] uppercase text-px-muted block mb-1">
-                    Or Paste Hosted Video URL (/vlogs/ep.webm, YouTube, Loom — Optional)
+                    Or Paste External Video Link (YouTube / Loom / MP4 — Optional)
                   </label>
                   <input
                     type="text"
                     value={externalUrl}
                     onChange={(e) => setExternalUrl(e.target.value)}
-                    placeholder="https://... or /vlogs/ep-04.webm"
+                    placeholder="https://..."
                     className="w-full px-3 py-1.5 border-2 border-px-hairline focus:border-px-border bg-px-bg font-mono text-xs text-px-ink focus:outline-none"
                   />
                 </div>
@@ -1348,16 +1046,14 @@ export const Vlogs: React.FC<VlogsProps> = ({
 
               <div className="p-4 border-t-2 border-px-hairline bg-px-alt flex flex-wrap items-center justify-between gap-3">
                 <span className="font-mono text-[10px] text-px-muted">
-                  {isCloudConfigured(cloudCfg)
-                    ? "Auto-uploads video & generates a public watch link"
-                    : "Saves locally (or paste URL / configure Cloud for public links)"}
+                  Saves to SQLite + server media storage (publicly visible in Vlogs)
                 </span>
                 <button
                   type="submit"
                   disabled={uploadPct !== null}
                   className="px-btn px-5 py-2.5 bg-px-accent text-px-accent-ink font-mono text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-60"
                 >
-                  {uploadPct !== null ? `Uploading ${uploadPct}%...` : "Publish & Share Link"}
+                  {uploadPct !== null ? `Uploading ${uploadPct}%...` : "Publish Vlog"}
                 </button>
               </div>
             </div>
@@ -1395,11 +1091,11 @@ export const Vlogs: React.FC<VlogsProps> = ({
             </div>
 
             <div className="overflow-y-auto">
-              {(modalVideoUrl || isDirectVideoSrc(activeVlog.externalVideoUrl)) && (
+              {isDirectVideoSrc(activeVlog.externalVideoUrl) && (
                 <div className="border-b-2 border-px-border">
                   <AdaptiveVideoFrame
-                    key={modalVideoUrl || activeVlog.externalVideoUrl}
-                    src={modalVideoUrl || activeVlog.externalVideoUrl}
+                    key={activeVlog.externalVideoUrl}
+                    src={activeVlog.externalVideoUrl}
                     controls
                     maxHeightClass="max-h-[62vh]"
                     onDimensions={setModalDims}
@@ -1434,18 +1130,6 @@ export const Vlogs: React.FC<VlogsProps> = ({
                   {activeVlog.script}
                 </div>
 
-                {ownerUnlocked && !activeVlog.isDefault && activeVlog.hasLocalBlob && !activeVlog.externalVideoUrl && (
-                  <div className="mb-5 p-3 border-2 border-px-hairline bg-px-alt font-mono text-[11px] text-px-muted leading-relaxed">
-                    <span className="text-px-ink font-bold">PUBLIC SHARE NOTE:</span>{" "}
-                    Clips recorded in-browser live only in this browser until deployed. Click{" "}
-                    <span className="text-px-ink font-semibold">Download .WEBM</span> (place in{" "}
-                    <code className="text-px-ink">public/vlogs/</code>) +{" "}
-                    <span className="text-px-ink font-semibold">Copy Snippet</span> (add to{" "}
-                    <code className="text-px-ink">DEFAULT_VLOGS</code>) so anyone opening the{" "}
-                    <span className="text-px-accent font-semibold">Share Link</span> can watch it.
-                  </div>
-                )}
-
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-px-hairline">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -1460,39 +1144,27 @@ export const Vlogs: React.FC<VlogsProps> = ({
                       )}
                       <span>{sharedId === activeVlog.id ? "Link Copied!" : "Share Link"}</span>
                     </button>
-                    {ownerUnlocked && modalVideoUrl && (
+
+                    {ownerUnlocked && isDirectVideoSrc(activeVlog.externalVideoUrl) && (
                       <a
-                        href={modalVideoUrl}
-                        download={`${activeVlog.episode.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${activeVlog.id}.webm`}
+                        href={activeVlog.externalVideoUrl}
+                        download={`${activeVlog.episode.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.webm`}
                         className="px-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-px-surface text-px-ink font-mono text-xs font-bold"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        <span>Download .WEBM</span>
+                        <span>Download</span>
                       </a>
                     )}
-                    {ownerUnlocked && !activeVlog.isDefault && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => copyPublishSnippet(activeVlog)}
-                          className="px-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-px-surface text-px-ink font-mono text-xs font-bold cursor-pointer"
-                        >
-                          {copiedId === activeVlog.id ? (
-                            <Check className="w-3.5 h-3.5 text-px-ok" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                          <span>{copiedId === activeVlog.id ? "Copied JSON" : "Copy Snippet"}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteVlog(activeVlog.id)}
-                          className="px-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-px-surface text-px-accent font-mono text-xs font-bold cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Delete</span>
-                        </button>
-                      </>
+
+                    {ownerUnlocked && (
+                      <button
+                        type="button"
+                        onClick={() => deleteVlog(activeVlog.id)}
+                        className="px-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-px-surface text-px-accent font-mono text-xs font-bold cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
                     )}
                   </div>
 

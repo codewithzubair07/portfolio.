@@ -1,0 +1,32 @@
+[
+  {
+    "id": "ep-03",
+    "episode": "EP.03",
+    "title": "ProofLend Build Log: Zero-Knowledge Eligibility in 48 Hours",
+    "category": "Hackathon",
+    "date": "Aug 2026",
+    "duration": "03:45",
+    "script": "Quick hackathon devlog from MLH Midnight! We wanted borrowers to prove loan eligibility without leaking bank statements. Using Compact smart contracts, the client builds a private witness locally and sends only the cryptographic proof on-chain — placing Top 50 in the global AI track.",
+    "kind": "written"
+  },
+  {
+    "id": "ep-02",
+    "episode": "EP.02",
+    "title": "Shipping 168 Open-Source PRs: Debugging Real Codebases",
+    "category": "Open Source",
+    "date": "Sep 2026",
+    "duration": "06:10",
+    "script": "People often ask how you ramp up quickly across 102 repositories. My rule is simple: reproduce the failure locally with a minimal test first. Whether it was Rust mutation fuzzing in vero-audit-guard or fixing WebSocket reconnect leaks in Xconfess, reading existing test suites saves hours of guesswork.",
+    "kind": "written"
+  },
+  {
+    "id": "ep-01",
+    "episode": "EP.01",
+    "title": "Inside Particle: 24/7 Voice AI Daemon on Ubuntu",
+    "category": "AI Systems",
+    "date": "Oct 2026",
+    "duration": "04:20",
+    "script": "Hey everyone — today I'm walking through how Particle runs 24/7 as a systemd daemon on Ubuntu. The biggest challenge wasn't calling Gemini or ElevenLabs, it was keeping end-to-end voice latency under 3 seconds while reading ChromaDB conversation history. Splitting Voxtral STT streaming from the memory fetch shaved over 1.1s off every turn.",
+    "kind": "written"
+  }
+]
