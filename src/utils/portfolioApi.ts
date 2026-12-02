@@ -260,7 +260,8 @@ export async function publishWritingAndLinkedIn(
     },
     body: JSON.stringify(payload),
   });
-  if (!isJsonResponse(res)) {
+  const ct = res.headers.get("content-type") || "";
+  if (!ct.includes("application/json")) {
     throw new Error("Publishing API unreachable.");
   }
   const data = (await res.json()) as PublishWritingResult & { error?: string };
@@ -298,11 +299,35 @@ export async function createWritingOnServer(
 
 export async function deleteWritingOnServer(
   id: string,
-  ownerPassword: string
-): Promise<void> {
-  const res = await fetch(`/api/writings/${encodeURIComponent(id)}`, {
+  ownerPassword: string,
+  meta?: { title?: string; linkedinUrl?: string }
+): Promise<{ deleted: boolean; writings?: WritingEntry[] }> {
+  const res = await fetch("/api/publish-writing", {
     method: "DELETE",
-    headers: { "x-owner-password": ownerPassword },
+    headers: {
+      "Content-Type": "application/json",
+      "x-owner-password": ownerPassword,
+    },
+    body: JSON.stringify({
+      id,
+      title: meta?.title,
+      linkedinUrl: meta?.linkedinUrl,
+    }),
   });
-  if (!res.ok) throw new Error("Delete requires local server ('npm run dev') and git push.");
+  const ct = res.headers.get("content-type") || "";
+  if (!ct.includes("application/json")) {
+    throw new Error("Delete API unreachable.");
+  }
+  const data = (await res.json()) as {
+    deleted?: boolean;
+    writings?: WritingEntry[];
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || "Failed deleting post.");
+  }
+  return {
+    deleted: Boolean(data.deleted),
+    writings: Array.isArray(data.writings) ? data.writings : undefined,
+  };
 }

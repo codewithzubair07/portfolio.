@@ -652,6 +652,39 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    if (pathname === "/api/publish-writing" && req.method === "DELETE") {
+      if (!isOwnerAuthorized(req)) {
+        sendJson(res, 401, { error: "Owner authentication required." });
+        return;
+      }
+      const body = await readJsonBody(req).catch(() => ({}));
+      const targetId =
+        typeof body.id === "string" && body.id.trim()
+          ? body.id.trim()
+          : (reqUrl.searchParams.get("id") || "").trim();
+      const targetTitle = typeof body.title === "string" ? body.title.trim() : "";
+      if (!targetId && !targetTitle) {
+        sendJson(res, 400, { error: "Post id or title is required." });
+        return;
+      }
+      if (targetId) {
+        db.prepare("DELETE FROM writings WHERE id = ?").run(targetId);
+      }
+      if (targetTitle && (!targetId || targetId.startsWith("pending-"))) {
+        db.prepare("DELETE FROM writings WHERE title = ?").run(targetTitle);
+      }
+      syncPublicJson();
+      const remaining = db
+        .prepare("SELECT * FROM writings ORDER BY created_at DESC LIMIT 3")
+        .all()
+        .map((row, idx) => ({
+          ...mapWritingRow(row),
+          number: String(idx + 1).padStart(2, "0"),
+        }));
+      sendJson(res, 200, { ok: true, deleted: true, writings: remaining });
+      return;
+    }
+
     if (pathname.startsWith("/api/writings/") && req.method === "DELETE") {
       if (!isOwnerAuthorized(req)) {
         sendJson(res, 401, { error: "Owner authentication required." });
@@ -660,7 +693,7 @@ const server = http.createServer(async (req, res) => {
       const id = decodeURIComponent(pathname.slice("/api/writings/".length));
       db.prepare("DELETE FROM writings WHERE id = ?").run(id);
       syncPublicJson();
-      sendJson(res, 200, { deleted: true });
+      sendJson(res, 200, { ok: true, deleted: true });
       return;
     }
 

@@ -62,6 +62,60 @@ async function commitImageToGitHub(githubToken, dataUrl, fileName) {
   return `/images/posts/${safeFileName}`;
 }
 
+async function deleteWritingFromGitHub(githubToken, { id, title, linkedinUrl }) {
+  const fileUrl = `https://api.github.com/repos/${GITHUB_REPO}/contents/public/data/writings.json`;
+  const headers = {
+    Authorization: `Bearer ${githubToken}`,
+    Accept: "application/vnd.github+json",
+    "Content-Type": "application/json",
+    "User-Agent": "juberquraishi-portfolio",
+  };
+
+  const getRes = await fetch(fileUrl, { headers });
+  if (!getRes.ok) {
+    const errMsg = await getRes.text().catch(() => "");
+    throw new Error(`Could not read writings.json from GitHub (${getRes.status}): ${errMsg || getRes.statusText}`);
+  }
+  const fileData = await getRes.json();
+  const decoded = Buffer.from(String(fileData.content || "").replace(/\n/g, ""), "base64").toString("utf-8");
+  const parsed = JSON.parse(decoded);
+  const currentList = Array.isArray(parsed) ? parsed : [];
+
+  const filtered = currentList.filter((item) => {
+    if (id && item.id === id) return false;
+    if (id && id.startsWith("pending-") && title && item.title === title) {
+      if (!linkedinUrl || item.linkedinUrl === linkedinUrl) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === currentList.length) {
+    return { deleted: false, writings: currentList };
+  }
+
+  const nextList = filtered.slice(0, 3).map((item, idx) => ({
+    ...item,
+    number: String(idx + 1).padStart(2, "0"),
+  }));
+
+  const putRes = await fetch(fileUrl, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({
+      message: `chore(writing): delete post ${title || id}`,
+      content: Buffer.from(JSON.stringify(nextList, null, 2) + "\n", "utf-8").toString("base64"),
+      sha: fileData.sha,
+    }),
+  });
+
+  if (!putRes.ok) {
+    const errMsg = await putRes.text().catch(() => "");
+    throw new Error(`Could not update writings.json on GitHub (${putRes.status}): ${errMsg || putRes.statusText}`);
+  }
+
+  return { deleted: true, writings: nextList };
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
@@ -73,7 +127,7 @@ export default async function handler(req, res) {
     });
   }
 
-  if (req.method !== "POST") {
+  if (req.method !== "POST" && req.method !== "DELETE") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
@@ -83,6 +137,40 @@ export default async function handler(req, res) {
 
   try {
     const body = await parseBody(req);
+
+    if (req.method === "DELETE") {
+      const targetId =
+        typeof body.id === "string" && body.id.trim()
+          ? body.id.trim()
+          : typeof req.query?.id === "string"
+          ? req.query.id.trim()
+          : "";
+      const targetTitle = typeof body.title === "string" ? body.title.trim() : "";
+      const targetUrl = typeof body.linkedinUrl === "string" ? body.linkedinUrl.trim() : "";
+
+      if (!targetId && !targetTitle) {
+        return res.status(400).json({ error: "Post id or title is required to delete." });
+      }
+
+      const githubToken = (process.env.GITHUB_TOKEN || "").trim();
+      if (!githubToken) {
+        return res.status(503).json({
+          error: "GITHUB_TOKEN is not configured in Vercel Environment Variables yet.",
+        });
+      }
+
+      const result = await deleteWritingFromGitHub(githubToken, {
+        id: targetId,
+        title: targetTitle,
+        linkedinUrl: targetUrl,
+      });
+
+      return res.status(200).json({
+        ok: true,
+        deleted: result.deleted,
+        writings: result.writings,
+      });
+    }
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const text = typeof body.excerpt === "string"
       ? body.excerpt.trim()

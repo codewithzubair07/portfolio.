@@ -1,0 +1,60 @@
+[
+  {
+    "id": "li-1796222173617-a2ceb5",
+    "number": "04",
+    "title": "sgewsage",
+    "highlight": "",
+    "category": "LinkedIn Post",
+    "date": "Dec 2026",
+    "readTime": "1 min read",
+    "excerpt": "sdhgbdsfgbhds",
+    "linkedinUrl": "https://www.linkedin.com/in/juber-quraishi-362215319"
+  },
+  {
+    "id": "li-7533865180368334850",
+    "number": "01",
+    "title": "Amazon just open-sourced a 1.1 trillion parameter model.",
+    "highlight": "",
+    "category": "LinkedIn Post",
+    "date": "Dec 2026",
+    "readTime": "2 min read",
+    "excerpt": "Amazon just open-sourced a 1.1 trillion parameter model. Here's how Ergo is built.\nAmazon released Ergo at re:Invent on December 1: an open-weights model aimed at software engineering and long-running agent workflows. Here is the technical breakdown.\n\nArchitecture\nMixture-of-experts transformer: 1.1T total parameters, 55B active per token\nRouting: each token goes to 8 of 256 routed experts, plus 1 shared expert, in every layer\nContext window: 1M tokens (1,048,576), up to 128K output tokens\nText-only input, with reasoning always on in Bedrock\n\nTraining infrastructure\nPretraining stack described as fault-tolerant and bitwise deterministic\n96% goodput reported across pretraining, which matters at this scale, where hardware failures are routine\nCompute efficiency was a stated design focus\n\nServing and speed\nServed on AWS Trainium3 on Bedrock at over 400 output tokens per second, which Amazon says is more than 2x comparable models\nTurbo mode on Trainium3SR, which pairs Trainium3 with an SRAM-based decoding chip, reaches 2,200 tokens per second (limited preview)\nWeights are on Hugging Face in MXFP4, MXFP8 and BF16, plus an optional draft model for speculative decoding\n\nBenchmarks (vendor-reported, treat with care)\nAmazon says Ergo ranks first among open-weights models on its held-out evals, and competes on public coding benchmarks like DeepSWE and Terminal-Bench\nFMR-Bench AI SWE (Amazon's internal test): 65.4, against 58.6 for Kimi K3.1 Pro and 44.3 for GLM 5.3\nFrontierSWE v2: 31.5, against 29.3 and 30.2\nIt does not win everywhere: on GDPval-AA, Ergo scores 86.2 against 89.0 for Kimi K3.1 Pro\nOne independent analysis notes that several of Ergo's wins come from Amazon's own internal tests, so independent evals matter\n\nPricing\nBedrock: $1 per million input tokens, $0.03 cached input, $3 per million output tokens\n\nWhy it matters\nActive-parameter count drives inference cost, and MoE lets a model carry trillion-scale capacity while paying for only 55B per token. Open weights plus a commercial-friendly license means teams can fine-tune it and self-host it. For agent builders, the combination of long context, speed and low per-token cost makes it a strong candidate for coding agent loops.\nI'm testing it for my own agent projects. Are you planning to try it?\n\n#Amazon #Ergo #OpenWeights #LLM #MixtureOfExperts #AWS #Bedrock #AIAgents #MachineLearning",
+    "linkedinUrl": "https://www.linkedin.com/posts/juber-quraishi-362215319_activity-7533865180368334850-LEOp",
+    "images": [
+      "/images/posts/post-ergo-1.jpg",
+      "/images/posts/post-ergo-2.jpg"
+    ]
+  },
+  {
+    "id": "li-7532724564641050624",
+    "number": "02",
+    "title": "Rocket.new Shuts Down: The Rise, the Funding, and the Fall",
+    "highlight": "",
+    "category": "LinkedIn Post",
+    "date": "Nov 2026",
+    "readTime": "2 min read",
+    "excerpt": "Rocket.new Shuts Down: The Rise, the Funding, and the Fall\n\nRocket.new, the Surat-based AI app builder, will close on December 31, 2026. This article separates confirmed facts from reported allegations.\n\nThe rise\n\n• Rocket.new was formerly DhiWise. It launched in beta in June 2025. It was founded by Vishal Virani, Rahul Shingala and Deepak Dhanak.  (technologymagazine)  (business-standard)\n• In September 2025 it announced a $15M seed round led by Salesforce Ventures, with Accel and Together Fund joining.  (TechCrunch)\n• Before that round, it had reportedly raised over $9.5M from investors including Accel, India Quotient and Together Fund, per TheKredible. That would put its total near $24.5M, but this figure comes from a data platform, not the company.  (entrackr)\n• At the seed announcement, the company said it had 400,000 users, 10,000+ paid subscribers and $4.5M in ARR. It had 60 employees in Surat and Palo Alto.  (TechCrunch)  (businessreviewlive)\n• A later profile of Virani claimed over 1.5M users. That figure was self-reported.  \n\nThe collapse\n\n• Moneycontrol reported on Nov 18 that Rocket was trying to raise $40-50M at a $500M valuation, and the round fell through after EY found gaps in its revenue figures.  (inshorts)\n• Rocket had reportedly told investors its ARR was around $60M, but EY found it was in the single-digit millions.  (newsbytesapp)\n• The review also reportedly flagged inconsistencies in marketing spend, invoices and vendor payments.  (lapaasvoice)\n• Virani had also stepped back from active duties for health reasons, midway through fundraising.  (newsbytesapp)\n\nRocket's response\nRocket disputed the revenue allegations, saying its reported revenue was properly accounted for and that the round was postponed because of the co-founder's health. The shutdown email itself gives no reason. I found no independent audit or regulatory finding confirming either side, so the revenue claims remain unproven.  (lapaasvoice)\n\nWhat users face\nBuilding works until Dec 5. After that you can only download, publish and sync to GitHub. All accounts, projects and hosted sites go offline after Dec 31. Refunds cover subscription time after Dec 5 and go to the original payment method.  (theopenpress)  (theopenpress)",
+<<<<<<< HEAD
+    "linkedinUrl": "https://www.linkedin.com/posts/juber-quraishi-362215319_rocketnew-shuts-down-the-rise-the-funding-activity-7532724564641050624-6pG8"
+=======
+    "linkedinUrl": "https://www.linkedin.com/posts/juber-quraishi-362215319_rocketnew-shuts-down-the-rise-the-funding-activity-7532724564641050624-6pG8",
+    "images": [
+      "/images/posts/post-rocket-1.jpg"
+    ]
+  },
+  {
+    "id": "li-7525195364279443456",
+    "number": "03",
+    "title": "I built DidiNotes, a voice diary for ASHA community health workers.",
+    "highlight": "",
+    "category": "LinkedIn Video Post",
+    "date": "Nov 2026",
+    "readTime": "1 min read",
+    "excerpt": "I built DidiNotes, a voice diary for ASHA community health workers.\n\nASHAs record their daily visits by hand. Records get lost, and claims get delayed. DidiNotes lets the worker speak her day in Bengali or Banglish, and it does the rest.\nWhat it does:\n\nPicks out the task, count, and date from a spoken sentence, including several tasks in one sentence\n\nAsks a follow-up question when something is missing, instead of guessing\nReads the entry back and saves nothing until she says yes\n\nGuides ANC and newborn checklists, and shows a warning banner for danger signs\nKeeps a diary of saved entries, and a monthly claim summary with CSV export and print.\n\nSwitches between Bengali and English\nRefuses clinical questions and sends them to an ANM or doctor\n\nSpeech recognition runs on Gnani Prisma.\n\n\n\nCode: https://lnkd.in/dRb69iWs\nDemo video attached.\n#GreatIndianAIInternshipChallenge #GnaniAI Gnani AI",
+    "linkedinUrl": "https://www.linkedin.com/posts/juber-quraishi-362215319_activity-7525195364279443456-ZSCn",
+    "images": [
+      "/images/posts/post-didinotes-1.jpg"
+    ]
+>>>>>>> cd4fc5d (Add LinkedIn post image uploads, galleries, and Developer ID card)
+  }
+]

@@ -86,7 +86,9 @@ export const Journal: React.FC = () => {
   const [imageUrlInput, setImageUrlInput] = useState("");
   const [autoPostLinkedIn, setAutoPostLinkedIn] = useState(true);
   const [publishing, setPublishing] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  const [feedFeedback, setFeedFeedback] = useState<string | null>(null);
   const [shareIntentUrl, setShareIntentUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -224,15 +226,36 @@ export const Journal: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!ownerPassword) return;
+  const handleDelete = async (entry: WritingEntry) => {
+    if (!ownerPassword || deletingId) return;
     pixelAudio.tick();
+    setFeedFeedback(null);
+    setDeletingId(entry.id);
     try {
-      await deleteWritingOnServer(id, ownerPassword);
-      setEntries((prev) => prev.filter((e) => e.id !== id));
-      if (activeArticle?.id === id) setActiveArticle(null);
-    } catch {
+      const res = await deleteWritingOnServer(entry.id, ownerPassword, {
+        title: entry.title,
+        linkedinUrl: entry.linkedinUrl,
+      });
+      if (res.writings) {
+        setEntries(res.writings);
+      } else {
+        setEntries((prev) =>
+          prev
+            .filter((e) => e.id !== entry.id)
+            .map((item, idx) => ({
+              ...item,
+              number: String(idx + 1).padStart(2, "0"),
+            }))
+        );
+      }
+      if (activeArticle?.id === entry.id) setActiveArticle(null);
+      pixelAudio.ship();
+      setFeedFeedback("Post deleted! Website update queued (live in ~20s).");
+    } catch (err) {
       pixelAudio.error();
+      setFeedFeedback(err instanceof Error ? err.message : "Could not delete post.");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -546,6 +569,20 @@ export const Journal: React.FC = () => {
           </div>
         )}
 
+        {feedFeedback && (
+          <div className="mb-4 px-4 py-2.5 border-2 border-px-border bg-px-bg font-mono text-xs text-px-ink flex items-center justify-between gap-3">
+            <span>{feedFeedback}</span>
+            <button
+              type="button"
+              onClick={() => setFeedFeedback(null)}
+              className="p-0.5 text-px-muted hover:text-px-ink cursor-pointer"
+              aria-label="Dismiss notice"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Live LinkedIn Posts & Articles Feed */}
         <div className="border-2 border-px-border bg-px-bg divide-y-2 divide-px-border shadow-px">
           {loading ? (
@@ -608,7 +645,7 @@ export const Journal: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between md:justify-end gap-5 font-mono text-xs text-px-muted shrink-0">
+                  <div className="flex items-center justify-between md:justify-end gap-4 font-mono text-xs text-px-muted shrink-0">
                     <span className="inline-flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5" />
                       {entry.readTime}
@@ -617,6 +654,21 @@ export const Journal: React.FC = () => {
                       <Calendar className="w-3.5 h-3.5" />
                       {entry.date}
                     </span>
+                    {ownerUnlocked && (
+                      <button
+                        type="button"
+                        disabled={deletingId === entry.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDelete(entry);
+                        }}
+                        title="Delete post from website"
+                        aria-label={`Delete ${entry.title}`}
+                        className="w-8 h-8 border-2 border-px-border bg-px-surface text-px-accent hover:bg-px-accent hover:text-px-accent-ink flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <span className="w-8 h-8 border-2 border-px-border bg-px-surface group-hover:bg-px-accent group-hover:text-px-accent-ink flex items-center justify-center transition-colors">
                       <ArrowUpRight className="w-4 h-4" />
                     </span>
@@ -712,11 +764,12 @@ export const Journal: React.FC = () => {
                   {ownerUnlocked && (
                     <button
                       type="button"
-                      onClick={() => handleDelete(activeArticle.id)}
-                      className="px-btn inline-flex items-center gap-1.5 px-3 py-2 bg-px-surface text-px-accent font-bold cursor-pointer"
+                      disabled={deletingId === activeArticle.id}
+                      onClick={() => handleDelete(activeArticle)}
+                      className="px-btn inline-flex items-center gap-1.5 px-3 py-2 bg-px-surface text-px-accent font-bold cursor-pointer disabled:opacity-50"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete</span>
+                      <span>{deletingId === activeArticle.id ? "Deleting..." : "Delete"}</span>
                     </button>
                   )}
                 </div>
