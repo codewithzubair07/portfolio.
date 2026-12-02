@@ -197,19 +197,29 @@ export async function deleteVlogOnServer(
 
 export async function fetchPublicWritings(): Promise<WritingEntry[]> {
   try {
-    const res = await fetch("/api/writings");
+    const res = await fetch("/api/writings", { cache: "no-store" });
     if (isJsonResponse(res)) {
       const data = (await res.json()) as { writings?: WritingEntry[] };
-      if (Array.isArray(data.writings)) return data.writings;
+      if (Array.isArray(data.writings)) return data.writings.slice(0, 3);
+    }
+  } catch {
+    // Fall back below on Vercel
+  }
+
+  try {
+    const liveRes = await fetch("/api/publish-writing?writings=1", { cache: "no-store" });
+    if (isJsonResponse(liveRes)) {
+      const data = (await liveRes.json()) as { writings?: WritingEntry[] };
+      if (Array.isArray(data.writings)) return data.writings.slice(0, 3);
     }
   } catch {
     // Fall back cleanly to static Vercel catalog
   }
 
-  const staticRes = await fetch("/data/writings.json");
+  const staticRes = await fetch("/data/writings.json", { cache: "no-store" });
   if (!staticRes.ok) return [];
   const list = (await staticRes.json()) as WritingEntry[];
-  return Array.isArray(list) ? list : [];
+  return Array.isArray(list) ? list.slice(0, 3) : [];
 }
 
 export interface PublishWritingResult {
@@ -302,17 +312,15 @@ export async function deleteWritingOnServer(
   ownerPassword: string,
   meta?: { title?: string; linkedinUrl?: string }
 ): Promise<{ deleted: boolean; writings?: WritingEntry[] }> {
-  const res = await fetch("/api/publish-writing", {
+  const params = new URLSearchParams({ id });
+  if (meta?.title) params.set("title", meta.title);
+  if (meta?.linkedinUrl) params.set("linkedinUrl", meta.linkedinUrl);
+
+  const res = await fetch(`/api/publish-writing?${params.toString()}`, {
     method: "DELETE",
     headers: {
-      "Content-Type": "application/json",
       "x-owner-password": ownerPassword,
     },
-    body: JSON.stringify({
-      id,
-      title: meta?.title,
-      linkedinUrl: meta?.linkedinUrl,
-    }),
   });
   const ct = res.headers.get("content-type") || "";
   if (!ct.includes("application/json")) {

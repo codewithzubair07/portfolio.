@@ -471,6 +471,11 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === "/api/publish-writing" && req.method === "GET") {
+      if (reqUrl.searchParams.get("writings") === "1") {
+        const rows = db.prepare("SELECT * FROM writings ORDER BY created_at DESC LIMIT 3").all();
+        sendJson(res, 200, { writings: rows.map(mapWritingRow) });
+        return;
+      }
       sendJson(res, 200, {
         githubConfigured: true,
         linkedinConfigured: Boolean((process.env.LINKEDIN_ACCESS_TOKEN || "").trim()),
@@ -659,10 +664,11 @@ const server = http.createServer(async (req, res) => {
       }
       const body = await readJsonBody(req).catch(() => ({}));
       const targetId =
-        typeof body.id === "string" && body.id.trim()
-          ? body.id.trim()
-          : (reqUrl.searchParams.get("id") || "").trim();
-      const targetTitle = typeof body.title === "string" ? body.title.trim() : "";
+        (reqUrl.searchParams.get("id") || "").trim() ||
+        (typeof body.id === "string" ? body.id.trim() : "");
+      const targetTitle =
+        (reqUrl.searchParams.get("title") || "").trim() ||
+        (typeof body.title === "string" ? body.title.trim() : "");
       if (!targetId && !targetTitle) {
         sendJson(res, 400, { error: "Post id or title is required." });
         return;
@@ -670,7 +676,7 @@ const server = http.createServer(async (req, res) => {
       if (targetId) {
         db.prepare("DELETE FROM writings WHERE id = ?").run(targetId);
       }
-      if (targetTitle && (!targetId || targetId.startsWith("pending-"))) {
+      if (targetTitle) {
         db.prepare("DELETE FROM writings WHERE title = ?").run(targetTitle);
       }
       syncPublicJson();
