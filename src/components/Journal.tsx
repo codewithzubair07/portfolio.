@@ -28,6 +28,7 @@ const LINKEDIN_PROFILE_URL = "https://www.linkedin.com/in/juber-quraishi-3622153
 export const Journal: React.FC = () => {
   const [entries, setEntries] = useState<WritingEntry[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [showAll, setShowAll] = useState<boolean>(false);
   const [activeArticle, setActiveArticle] = useState<WritingEntry | null>(null);
 
   // Owner LinkedIn Publisher state
@@ -151,8 +152,10 @@ export const Journal: React.FC = () => {
     }
   };
 
+  const visibleEntries = showAll ? entries : entries.slice(0, 3);
+
   return (
-    <section id="journal" className="py-16 md:py-24 border-b-2 border-px-border bg-px-surface">
+    <section id="journal" className="scroll-mt-16 py-16 md:py-24 border-b-2 border-px-border bg-px-surface">
       <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-12">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6 pb-8 border-b-2 border-px-hairline">
@@ -401,7 +404,7 @@ export const Journal: React.FC = () => {
               </p>
             </div>
           ) : (
-            entries.map((entry) => (
+            visibleEntries.map((entry) => (
               <div
                 key={entry.id}
                 onClick={() => {
@@ -441,6 +444,24 @@ export const Journal: React.FC = () => {
             ))
           )}
         </div>
+
+        {entries.length > 3 && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-px-muted">
+            <span>
+              Showing {visibleEntries.length} of {entries.length} recent LinkedIn posts
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                pixelAudio.blip(showAll ? 440 : 620);
+                setShowAll((prev) => !prev);
+              }}
+              className="px-btn px-3.5 py-2 bg-px-bg text-px-ink font-bold uppercase cursor-pointer"
+            >
+              {showAll ? "Show Latest 3" : `View All (${entries.length})`}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* LinkedIn Post / Article Reader Modal */}

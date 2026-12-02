@@ -452,7 +452,7 @@ export const Vlogs: React.FC<VlogsProps> = ({
     <section
       id="vlogs"
       className={`${
-        standalone ? "pt-24 sm:pt-28 pb-20 min-h-[82vh]" : "py-16 md:py-24"
+        standalone ? "pt-24 sm:pt-28 pb-20 min-h-[82vh]" : "scroll-mt-16 py-16 md:py-24"
       } border-b-2 border-px-border bg-px-bg`}
     >
       <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-12">

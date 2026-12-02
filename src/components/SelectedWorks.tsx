@@ -124,7 +124,7 @@ export const SelectedWorks: React.FC = () => {
   const [zkChecked, setZkChecked] = useState<boolean>(false);
 
   return (
-    <section id="work" className="py-16 md:py-24 border-b-2 border-px-border bg-px-bg">
+    <section id="work" className="scroll-mt-16 py-16 md:py-24 border-b-2 border-px-border bg-px-bg">
       <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-12">
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6 pb-8 px-divider-wrap border-b-2 border-px-hairline">

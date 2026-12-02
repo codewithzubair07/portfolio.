@@ -63,7 +63,7 @@ export const SkillsArsenal: React.FC = () => {
   const current = SKILL_CATEGORIES.find((c) => c.id === activeTab) || SKILL_CATEGORIES[0];
 
   return (
-    <section id="skills" className="py-16 md:py-24 border-b-2 border-px-border bg-px-bg">
+    <section id="skills" className="scroll-mt-16 py-16 md:py-24 border-b-2 border-px-border bg-px-bg">
       <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-12">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6 pb-8 border-b-2 border-px-hairline">
           <div>
