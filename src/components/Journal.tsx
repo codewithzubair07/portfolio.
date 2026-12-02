@@ -9,15 +9,16 @@ import {
   Unlock,
   Plus,
   Trash2,
-  Webhook,
-  Check,
-  Copy,
+  Send,
+  CheckCircle2,
 } from "lucide-react";
 import {
   type WritingEntry,
+  type PublishIntegrationStatus,
   verifyOwnerPassword,
   fetchPublicWritings,
-  createWritingOnServer,
+  fetchPublishStatus,
+  publishWritingAndLinkedIn,
   deleteWritingOnServer,
 } from "../utils/portfolioApi";
 import { pixelAudio } from "../utils/pixelAudio";
@@ -29,7 +30,7 @@ export const Journal: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [activeArticle, setActiveArticle] = useState<WritingEntry | null>(null);
 
-  // Owner LinkedIn Sync state
+  // Owner LinkedIn Publisher state
   const [ownerPassword, setOwnerPassword] = useState<string | null>(null);
   const ownerUnlocked = ownerPassword !== null;
   const [showLock, setShowLock] = useState(false);
@@ -37,12 +38,15 @@ export const Journal: React.FC = () => {
   const [authError, setAuthError] = useState<string | null>(null);
   const [showSyncForm, setShowSyncForm] = useState(false);
 
+  const [status, setStatus] = useState<PublishIntegrationStatus | null>(null);
   const [postTitle, setPostTitle] = useState("");
   const [postCategory, setPostCategory] = useState("LinkedIn Post");
-  const [postUrl, setPostUrl] = useState(LINKEDIN_PROFILE_URL);
+  const [postUrl, setPostUrl] = useState("");
   const [postText, setPostText] = useState("");
+  const [autoPostLinkedIn, setAutoPostLinkedIn] = useState(true);
+  const [publishing, setPublishing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
-  const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [shareIntentUrl, setShareIntentUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,47 +78,64 @@ export const Journal: React.FC = () => {
         setShowLock(false);
         setPinInput("");
         setShowSyncForm(true);
-        if (!result.backendWritable) {
-          setSyncMsg("On Vercel static hosting: sync LinkedIn posts locally with 'npm run dev' and git push to publish.");
-        }
+        fetchPublishStatus().then(setStatus);
       } else {
         pixelAudio.error();
         setAuthError("Incorrect owner password.");
       }
     } catch {
       pixelAudio.error();
-      setAuthError("Backend auth server unreachable.");
+      setAuthError("Could not verify owner password.");
     }
   };
 
-  const handlePublishLinkedIn = async (e: React.FormEvent) => {
+  const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ownerPassword) return;
     setSyncMsg(null);
+    setShareIntentUrl(null);
+
     if (!postTitle.trim() || !postText.trim()) {
       pixelAudio.error();
-      setSyncMsg("Enter both a title and your LinkedIn post/article text.");
+      setSyncMsg("Enter both a headline and your post content.");
       return;
     }
+
+    setPublishing(true);
     try {
-      const saved = await createWritingOnServer(
+      const result = await publishWritingAndLinkedIn(
         {
           title: postTitle.trim(),
           category: postCategory,
           excerpt: postText.trim(),
-          linkedinUrl: postUrl.trim() || LINKEDIN_PROFILE_URL,
+          linkedinUrl: postUrl.trim() || undefined,
+          autoPostLinkedIn,
         },
         ownerPassword
       );
-      setEntries((prev) => [saved, ...prev]);
+      setEntries((prev) => [result.writing, ...prev]);
       setPostTitle("");
       setPostText("");
-      setShowSyncForm(false);
-      setSyncMsg("Saved to public/data/writings.json! Push to GitHub to update juberquraishi.dev.");
+      setPostUrl("");
       pixelAudio.ship();
+
+      if (result.postedToLinkedIn) {
+        setSyncMsg(
+          "Posted to LinkedIn AND queued website update (live in ~20s)!"
+        );
+      } else {
+        setSyncMsg(
+          "Saved to website! Add LINKEDIN_ACCESS_TOKEN on Vercel for 1-click auto-posting, or open pre-filled LinkedIn below:"
+        );
+        if (result.shareIntentUrl) {
+          setShareIntentUrl(result.shareIntentUrl);
+        }
+      }
     } catch (err) {
       pixelAudio.error();
-      setSyncMsg(err instanceof Error ? err.message : "Failed saving entry.");
+      setSyncMsg(err instanceof Error ? err.message : "Failed publishing post.");
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -129,9 +150,6 @@ export const Journal: React.FC = () => {
       pixelAudio.error();
     }
   };
-
-  const dispatchEndpoint =
-    "https://api.github.com/repos/codewithzubair07/portfolio./dispatches";
 
   return (
     <section id="journal" className="py-16 md:py-24 border-b-2 border-px-border bg-px-surface">
@@ -151,7 +169,7 @@ export const Journal: React.FC = () => {
               Writing &amp; LinkedIn
             </h2>
             <p className="text-sm sm:text-base text-px-muted mt-3 max-w-xl leading-relaxed">
-              Posts and articles published from my LinkedIn feed via my self-hosted database &amp; webhook sync.
+              Posts and articles written once and published across my website and LinkedIn.
             </p>
           </div>
 
@@ -177,7 +195,7 @@ export const Journal: React.FC = () => {
                   className="px-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-px-accent text-px-accent-ink font-mono text-xs font-bold uppercase cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Sync LinkedIn Post</span>
+                  <span>Write &amp; Post</span>
                 </button>
                 <button
                   type="button"
@@ -243,22 +261,25 @@ export const Journal: React.FC = () => {
           </form>
         )}
 
-        {/* Owner LinkedIn Sync Form + Webhook Endpoint Box */}
+        {/* Owner Composer: Write Once -> Posts to LinkedIn + Updates Site */}
         {ownerUnlocked && showSyncForm && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
             <form
-              onSubmit={handlePublishLinkedIn}
+              onSubmit={handlePublish}
               className="lg:col-span-7 px-box-sm p-5 bg-px-bg space-y-3.5"
             >
-              <div className="font-mono text-xs font-bold text-px-ink uppercase">
-                Publish LinkedIn Post / Article to Website
+              <div className="flex items-center justify-between gap-2 font-mono text-xs font-bold text-px-ink uppercase">
+                <span>Publish to Website &amp; LinkedIn</span>
+                <span className="text-[10px] text-px-muted">
+                  VERCEL SERVERLESS + GITHUB ACTION
+                </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <input
                   type="text"
                   value={postTitle}
                   onChange={(e) => setPostTitle(e.target.value)}
-                  placeholder="Headline / Post Title *"
+                  placeholder="Post / Article Headline *"
                   className="sm:col-span-2 px-3 py-2 border-2 border-px-border bg-px-surface font-mono text-xs text-px-ink focus:outline-none"
                 />
                 <select
@@ -275,69 +296,91 @@ export const Journal: React.FC = () => {
                 type="url"
                 value={postUrl}
                 onChange={(e) => setPostUrl(e.target.value)}
-                placeholder="https://www.linkedin.com/posts/..."
+                placeholder="Optional custom URL (auto-filled when LinkedIn posts)"
                 className="w-full px-3 py-2 border-2 border-px-hairline focus:border-px-border bg-px-surface font-mono text-xs text-px-ink focus:outline-none"
               />
               <textarea
-                rows={5}
+                rows={6}
                 value={postText}
                 onChange={(e) => setPostText(e.target.value)}
-                placeholder="Paste your LinkedIn post or article content here so visitors can read it directly on your website..."
+                placeholder="Write your LinkedIn post or article once here..."
                 className="w-full px-3 py-2 border-2 border-px-border bg-px-surface font-mono text-xs text-px-ink focus:outline-none"
               />
-              <div className="flex items-center justify-between gap-3">
-                {syncMsg && (
-                  <span className="font-mono text-[11px] text-px-accent font-semibold">
-                    {syncMsg}
-                  </span>
-                )}
+
+              <label className="flex items-center gap-2 font-mono text-xs text-px-ink cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoPostLinkedIn}
+                  onChange={(e) => setAutoPostLinkedIn(e.target.checked)}
+                  className="accent-px-accent w-3.5 h-3.5"
+                />
+                <span>Also publish directly to my LinkedIn profile</span>
+              </label>
+
+              {syncMsg && (
+                <div className="p-2.5 border border-px-border bg-px-surface font-mono text-[11px] text-px-ink space-y-2">
+                  <div>{syncMsg}</div>
+                  {shareIntentUrl && (
+                    <a
+                      href={shareIntentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-px-accent text-px-accent-ink font-bold uppercase"
+                    >
+                      <span>Open Pre-Filled LinkedIn Post</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
+              )}
+
+              <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="ml-auto px-btn px-4 py-2 bg-px-accent text-px-accent-ink font-mono text-xs font-bold uppercase cursor-pointer"
+                  disabled={publishing}
+                  className="px-btn inline-flex items-center gap-2 px-5 py-2.5 bg-px-accent text-px-accent-ink font-mono text-xs font-bold uppercase cursor-pointer disabled:opacity-60"
                 >
-                  Publish to Writing
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{publishing ? "Publishing..." : "Publish Now"}</span>
                 </button>
               </div>
             </form>
 
-            <div className="lg:col-span-5 px-box-sm p-5 bg-px-bg flex flex-col justify-between space-y-3">
-              <div>
-                <div className="flex items-center gap-2 font-mono text-xs font-bold text-px-ink mb-2">
-                  <Webhook className="w-4 h-4 text-px-accent" />
-                  <span>AUTO-SYNC VIA GITHUB ACTION &rarr; VERCEL</span>
-                </div>
-                <p className="text-xs text-px-muted leading-relaxed mb-3">
-                  Connect a{" "}
-                  <span className="text-px-ink font-semibold">Zapier / Make.com LinkedIn Trigger</span>{" "}
-                  to call your{" "}
-                  <code className="text-px-ink">sync-linkedin.yml</code> workflow &mdash; GitHub updates{" "}
-                  <code className="text-px-ink">writings.json</code> and Vercel auto-redeploys:
-                </p>
-                <div className="p-2.5 border border-px-border bg-px-surface font-mono text-[11px] text-px-ink break-all mb-2">
-                  POST {dispatchEndpoint}
-                </div>
-                <pre className="p-2.5 border border-px-hairline bg-px-surface font-mono text-[10px] text-px-muted overflow-x-auto">
-{`Header: Authorization: Bearer <GITHUB_PAT>
-Body: {
-  "event_type": "linkedin-post",
-  "client_payload": { "title": "...", "text": "...", "url": "..." }
-}`}
-                </pre>
+            {/* Vercel Integration Status Box */}
+            <div className="lg:col-span-5 px-box-sm p-5 bg-px-bg space-y-3 font-mono text-xs">
+              <div className="font-bold text-px-ink uppercase">
+                VERCEL ENV CONFIGURATION
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(dispatchEndpoint).catch(() => {});
-                  pixelAudio.blip(600);
-                  setCopiedWebhook(true);
-                  window.setTimeout(() => setCopiedWebhook(false), 1800);
-                }}
-                className="px-btn inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-px-surface text-px-ink font-mono text-xs font-bold cursor-pointer"
-              >
-                {copiedWebhook ? <Check className="w-3.5 h-3.5 text-px-ok" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedWebhook ? "Copied Dispatch URL" : "Copy GitHub Dispatch URL"}</span>
-              </button>
+              <div className="space-y-2 text-[11px]">
+                <div className="flex items-center justify-between p-2 border border-px-hairline bg-px-surface">
+                  <span>GITHUB_TOKEN (Website Sync)</span>
+                  <span
+                    className={`font-bold inline-flex items-center gap-1 ${
+                      status?.githubConfigured ? "text-px-ok" : "text-px-amber"
+                    }`}
+                  >
+                    {status?.githubConfigured && <CheckCircle2 className="w-3 h-3" />}
+                    {status?.githubConfigured ? "READY" : "SET IN VERCEL"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between p-2 border border-px-hairline bg-px-surface">
+                  <span>LINKEDIN_ACCESS_TOKEN (Auto-Post)</span>
+                  <span
+                    className={`font-bold inline-flex items-center gap-1 ${
+                      status?.linkedinConfigured ? "text-px-ok" : "text-px-amber"
+                    }`}
+                  >
+                    {status?.linkedinConfigured && <CheckCircle2 className="w-3 h-3" />}
+                    {status?.linkedinConfigured ? "READY" : "OPTIONAL / SET IN VERCEL"}
+                  </span>
+                </div>
+              </div>
+              <p className="text-[11px] text-px-muted leading-relaxed">
+                Add <code className="text-px-ink">GITHUB_TOKEN</code> (required on Vercel so{" "}
+                <code className="text-px-ink">/api/publish-writing</code> can commit to your repo) and{" "}
+                <code className="text-px-ink">LINKEDIN_ACCESS_TOKEN</code> (for zero-click LinkedIn posting) in{" "}
+                <span className="text-px-ink font-semibold">Vercel &rarr; Settings &rarr; Environment Variables</span>.
+              </p>
             </div>
           </div>
         )}
@@ -346,17 +389,15 @@ Body: {
         <div className="border-2 border-px-border bg-px-bg divide-y-2 divide-px-border shadow-px">
           {loading ? (
             <div className="p-8 text-center font-mono text-xs text-px-muted">
-              Loading LinkedIn posts from database...
+              Loading LinkedIn posts...
             </div>
           ) : entries.length === 0 ? (
             <div className="p-8 sm:p-10 text-center font-mono text-xs text-px-muted space-y-3">
               <p className="text-px-ink font-bold">
-                NO LINKEDIN POSTS SYNCED YET
+                NO LINKEDIN POSTS PUBLISHED YET
               </p>
               <p className="max-w-md mx-auto leading-relaxed">
-                Old hardcoded articles were removed. Use{" "}
-                <span className="text-px-ink font-semibold">Owner Sync</span> or connect your LinkedIn{" "}
-                <code className="text-px-ink">/api/linkedin/webhook</code> automation so new LinkedIn posts and articles appear here automatically.
+                Click <span className="text-px-ink font-semibold">Owner Sync</span> to write and publish your first post to both LinkedIn and your website.
               </p>
             </div>
           ) : (

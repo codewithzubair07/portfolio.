@@ -210,6 +210,63 @@ export async function fetchPublicWritings(): Promise<WritingEntry[]> {
   return Array.isArray(list) ? list : [];
 }
 
+export interface PublishWritingResult {
+  ok: boolean;
+  postedToLinkedIn: boolean;
+  linkedinPostUrl: string;
+  shareIntentUrl?: string;
+  writing: WritingEntry;
+}
+
+export interface PublishIntegrationStatus {
+  githubConfigured: boolean;
+  linkedinConfigured: boolean;
+}
+
+export async function fetchPublishStatus(): Promise<PublishIntegrationStatus> {
+  try {
+    const res = await fetch("/api/publish-writing");
+    if (isJsonResponse(res)) {
+      const data = (await res.json()) as Partial<PublishIntegrationStatus>;
+      return {
+        githubConfigured: Boolean(data.githubConfigured),
+        linkedinConfigured: Boolean(data.linkedinConfigured),
+      };
+    }
+  } catch {
+    // Ignore
+  }
+  return { githubConfigured: false, linkedinConfigured: false };
+}
+
+export async function publishWritingAndLinkedIn(
+  payload: {
+    title: string;
+    category: string;
+    excerpt: string;
+    linkedinUrl?: string;
+    autoPostLinkedIn?: boolean;
+  },
+  ownerPassword: string
+): Promise<PublishWritingResult> {
+  const res = await fetch("/api/publish-writing", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-owner-password": ownerPassword,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!isJsonResponse(res)) {
+    throw new Error("Publishing API unreachable.");
+  }
+  const data = (await res.json()) as PublishWritingResult & { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || "Failed publishing post.");
+  }
+  return data;
+}
+
 export async function createWritingOnServer(
   payload: {
     title: string;

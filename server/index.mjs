@@ -4,6 +4,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
+import { postToLinkedInProfile, buildLinkedInShareIntentUrl } from "../api/_lib/linkedin.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -417,6 +418,79 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       serveVideoWithRanges(req, res, path.join(UPLOAD_DIR, safeName));
+      return;
+    }
+
+    if (pathname === "/api/publish-writing" && req.method === "GET") {
+      sendJson(res, 200, {
+        githubConfigured: true,
+        linkedinConfigured: Boolean((process.env.LINKEDIN_ACCESS_TOKEN || "").trim()),
+      });
+      return;
+    }
+
+    if (pathname === "/api/publish-writing" && req.method === "POST") {
+      if (!isOwnerAuthorized(req)) {
+        sendJson(res, 401, { error: "Owner authentication required." });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const rawTitle = typeof body.title === "string" ? body.title.trim() : "";
+      const rawText =
+        typeof body.excerpt === "string"
+          ? body.excerpt.trim()
+          : typeof body.text === "string"
+          ? body.text.trim()
+          : "";
+      if (!rawTitle || !rawText) {
+        sendJson(res, 400, { error: "Post title and text are required." });
+        return;
+      }
+      const category =
+        typeof body.category === "string" && body.category.trim()
+          ? body.category.trim()
+          : "LinkedIn Post";
+      const customUrl =
+        typeof body.linkedinUrl === "string" && body.linkedinUrl.trim()
+          ? body.linkedinUrl.trim()
+          : "https://www.linkedin.com/in/juber-quraishi-362215319";
+      const autoPostLinkedIn = body.autoPostLinkedIn !== false;
+
+      let linkedinResult = {
+        posted: false,
+        postUrl: customUrl,
+        shareIntentUrl: buildLinkedInShareIntentUrl(rawTitle, rawText),
+      };
+      if (autoPostLinkedIn) {
+        linkedinResult = await postToLinkedInProfile({
+          title: rawTitle,
+          text: rawText,
+          url: customUrl,
+        });
+      }
+
+      const cntRow = db.prepare("SELECT COUNT(*) as cnt FROM writings").get();
+      const nextNum = (cntRow?.cnt || 0) + 1;
+      const id = `li-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
+      const number = String(nextNum).padStart(2, "0");
+      const date = new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" });
+      const words = rawText.split(/\s+/).filter(Boolean).length;
+      const readTime = `${Math.max(1, Math.ceil(words / 180))} min read`;
+
+      db.prepare(`
+        INSERT INTO writings (id, number, title, highlight, category, date, read_time, excerpt, linkedin_url, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(id, number, rawTitle, "", category, date, readTime, rawText, linkedinResult.postUrl || customUrl, Date.now());
+
+      syncPublicJson();
+      const created = db.prepare("SELECT * FROM writings WHERE id = ?").get(id);
+      sendJson(res, 201, {
+        ok: true,
+        postedToLinkedIn: Boolean(linkedinResult.posted),
+        linkedinPostUrl: linkedinResult.postUrl || customUrl,
+        shareIntentUrl: linkedinResult.shareIntentUrl,
+        writing: mapWritingRow(created),
+      });
       return;
     }
 
