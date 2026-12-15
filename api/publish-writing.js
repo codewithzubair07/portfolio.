@@ -85,15 +85,88 @@ async function fetchWritingsFromGitHub(githubToken) {
   };
 }
 
-async function deleteWritingFromGitHub(githubToken, { id, title, linkedinUrl }) {
+async function persistImagesToGitHub(githubToken, rawImages, batchStamp = Date.now()) {
+  const persistedImages = [];
+  for (let i = 0; i < rawImages.length; i++) {
+    const img = typeof rawImages[i] === "string" ? rawImages[i].trim() : "";
+    if (!img) continue;
+    if (img.startsWith("data:image/")) {
+      const committedPath = await commitImageToGitHub(
+        githubToken,
+        img,
+        `post-${batchStamp}-${i + 1}`
+      );
+      if (committedPath) persistedImages.push(committedPath);
+    } else if (/^(https?:\/\/|\/)/i.test(img)) {
+      persistedImages.push(img);
+    }
+  }
+  return persistedImages;
+}
+
+async function saveWritingsToGitHub(githubToken, nextList, sha, commitMessage) {
   const fileUrl = `https://api.github.com/repos/${GITHUB_REPO}/contents/public/data/writings.json`;
-  const headers = {
-    Authorization: `Bearer ${githubToken}`,
-    Accept: "application/vnd.github+json",
-    "Content-Type": "application/json",
-    "User-Agent": "juberquraishi-portfolio",
+  const putRes = await fetch(fileUrl, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${githubToken}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+      "User-Agent": "juberquraishi-portfolio",
+    },
+    body: JSON.stringify({
+      message: commitMessage,
+      content: Buffer.from(JSON.stringify(nextList, null, 2) + "\n", "utf-8").toString("base64"),
+      sha,
+    }),
+  });
+
+  if (!putRes.ok) {
+    const errMsg = await putRes.text().catch(() => "");
+    throw new Error(`Could not update writings.json on GitHub (${putRes.status}): ${errMsg || putRes.statusText}`);
+  }
+}
+
+async function updateWritingInGitHub(
+  githubToken,
+  { id, originalTitle, title, category, excerpt, linkedinUrl, images }
+) {
+  const { sha, writings: currentList } = await fetchWritingsFromGitHub(githubToken);
+  const idx = currentList.findIndex(
+    (item) =>
+      (id && item.id === id) ||
+      (originalTitle && item.title === originalTitle)
+  );
+
+  if (idx === -1) {
+    throw new Error("Could not find that post in writings.json yet (if just published, wait ~20s and refresh).");
+  }
+
+  const persistedImages = await persistImagesToGitHub(githubToken, images);
+  const existing = currentList[idx];
+  const words = excerpt.split(/\s+/).filter(Boolean).length;
+  const updatedEntry = {
+    ...existing,
+    title,
+    category: category || existing.category || "LinkedIn Post",
+    excerpt,
+    readTime: `${Math.max(1, Math.ceil(words / 180))} min read`,
+    linkedinUrl: linkedinUrl || DEFAULT_LINKEDIN_PROFILE,
   };
 
+  if (persistedImages.length > 0) {
+    updatedEntry.images = persistedImages;
+  } else {
+    delete updatedEntry.images;
+    delete updatedEntry.imageUrl;
+  }
+
+  const nextList = currentList.map((item, i) => (i === idx ? updatedEntry : item));
+  await saveWritingsToGitHub(githubToken, nextList, sha, `chore(writing): update post ${title}`);
+  return { updated: true, writing: updatedEntry, writings: nextList };
+}
+
+async function deleteWritingFromGitHub(githubToken, { id, title, linkedinUrl }) {
   const { sha, writings: currentList } = await fetchWritingsFromGitHub(githubToken);
 
   const filtered = currentList.filter((item) => {
@@ -113,21 +186,7 @@ async function deleteWritingFromGitHub(githubToken, { id, title, linkedinUrl }) 
     number: String(idx + 1).padStart(2, "0"),
   }));
 
-  const putRes = await fetch(fileUrl, {
-    method: "PUT",
-    headers,
-    body: JSON.stringify({
-      message: `chore(writing): delete post ${title || id}`,
-      content: Buffer.from(JSON.stringify(nextList, null, 2) + "\n", "utf-8").toString("base64"),
-      sha,
-    }),
-  });
-
-  if (!putRes.ok) {
-    const errMsg = await putRes.text().catch(() => "");
-    throw new Error(`Could not update writings.json on GitHub (${putRes.status}): ${errMsg || putRes.statusText}`);
-  }
-
+  await saveWritingsToGitHub(githubToken, nextList, sha, `chore(writing): delete post ${title || id}`);
   return { deleted: true, writings: nextList };
 }
 
@@ -158,7 +217,7 @@ export default async function handler(req, res) {
     });
   }
 
-  if (req.method !== "POST" && req.method !== "DELETE") {
+  if (req.method !== "POST" && req.method !== "DELETE" && req.method !== "PATCH" && req.method !== "PUT") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
@@ -202,6 +261,59 @@ export default async function handler(req, res) {
         writings: result.writings,
       });
     }
+
+    if (req.method === "PATCH" || req.method === "PUT") {
+      const id = typeof body.id === "string" ? body.id.trim() : "";
+      const originalTitle = typeof body.originalTitle === "string" ? body.originalTitle.trim() : "";
+      const title = typeof body.title === "string" ? body.title.trim() : "";
+      const excerpt =
+        typeof body.excerpt === "string"
+          ? body.excerpt.trim()
+          : typeof body.text === "string"
+          ? body.text.trim()
+          : "";
+      const category =
+        typeof body.category === "string" && body.category.trim()
+          ? body.category.trim()
+          : "LinkedIn Post";
+      const linkedinUrl =
+        typeof body.linkedinUrl === "string" && body.linkedinUrl.trim()
+          ? body.linkedinUrl.trim()
+          : DEFAULT_LINKEDIN_PROFILE;
+      const images = Array.isArray(body.images)
+        ? body.images.filter((v) => typeof v === "string" && v.trim()).slice(0, 4)
+        : [];
+
+      if (!id && !originalTitle) {
+        return res.status(400).json({ error: "Target post id is required." });
+      }
+      if (!title || !excerpt) {
+        return res.status(400).json({ error: "Post title and text are required." });
+      }
+      if (!githubToken) {
+        return res.status(503).json({
+          error: "GITHUB_TOKEN is not configured in Vercel Environment Variables yet.",
+        });
+      }
+
+      const result = await updateWritingInGitHub(githubToken, {
+        id,
+        originalTitle,
+        title,
+        category,
+        excerpt,
+        linkedinUrl,
+        images,
+      });
+
+      return res.status(200).json({
+        ok: true,
+        updated: result.updated,
+        writing: result.writing,
+        writings: result.writings,
+      });
+    }
+
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const text = typeof body.excerpt === "string"
       ? body.excerpt.trim()
@@ -247,21 +359,8 @@ export default async function handler(req, res) {
     }
 
     // 2. Commit uploaded images into public/images/posts/ so client_payload stays lightweight
-    const persistedImages = [];
     const batchStamp = Date.now();
-    for (let i = 0; i < rawImages.length; i++) {
-      const img = rawImages[i].trim();
-      if (img.startsWith("data:image/")) {
-        const committedPath = await commitImageToGitHub(
-          githubToken,
-          img,
-          `post-${batchStamp}-${i + 1}`
-        );
-        if (committedPath) persistedImages.push(committedPath);
-      } else if (/^(https?:\/\/|\/)/i.test(img)) {
-        persistedImages.push(img);
-      }
-    }
+    const persistedImages = await persistImagesToGitHub(githubToken, rawImages, batchStamp);
 
     // 3. Dispatch GitHub Action (sync-linkedin.yml) to update public/data/writings.json -> Vercel redeploy
     const dispatchRes = await fetch(

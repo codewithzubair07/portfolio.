@@ -565,6 +565,83 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === "/api/publish-writing" && (req.method === "PATCH" || req.method === "PUT")) {
+      if (!isOwnerAuthorized(req)) {
+        sendJson(res, 401, { error: "Owner authentication required." });
+        return;
+      }
+      const body = await readJsonBody(req, 12 * 1024 * 1024);
+      const id = typeof body.id === "string" ? body.id.trim() : "";
+      const originalTitle = typeof body.originalTitle === "string" ? body.originalTitle.trim() : "";
+      const title = typeof body.title === "string" ? body.title.trim() : "";
+      const excerpt =
+        typeof body.excerpt === "string"
+          ? body.excerpt.trim()
+          : typeof body.text === "string"
+          ? body.text.trim()
+          : "";
+      const category =
+        typeof body.category === "string" && body.category.trim()
+          ? body.category.trim()
+          : "LinkedIn Post";
+      const linkedinUrl =
+        typeof body.linkedinUrl === "string" && body.linkedinUrl.trim()
+          ? body.linkedinUrl.trim()
+          : "https://www.linkedin.com/in/juber-quraishi-362215319";
+
+      if (!title || !excerpt) {
+        sendJson(res, 400, { error: "Post title and text are required." });
+        return;
+      }
+
+      let existing = id ? db.prepare("SELECT * FROM writings WHERE id = ?").get(id) : null;
+      if (!existing && originalTitle) {
+        existing = db.prepare("SELECT * FROM writings WHERE title = ?").get(originalTitle);
+      }
+      if (!existing) {
+        sendJson(res, 404, { error: "Post not found." });
+        return;
+      }
+
+      const rawImages = Array.isArray(body.images)
+        ? body.images.filter((v) => typeof v === "string" && v.trim()).slice(0, 4)
+        : [];
+      const savedImages = saveLocalPostImages(rawImages);
+      const words = excerpt.split(/\s+/).filter(Boolean).length;
+      const readTime = `${Math.max(1, Math.ceil(words / 180))} min read`;
+
+      db.prepare(`
+        UPDATE writings
+        SET title = ?, category = ?, read_time = ?, excerpt = ?, linkedin_url = ?, images_json = ?
+        WHERE id = ?
+      `).run(
+        title,
+        category,
+        readTime,
+        excerpt,
+        linkedinUrl,
+        savedImages.length > 0 ? JSON.stringify(savedImages) : null,
+        existing.id
+      );
+
+      syncPublicJson();
+      const updated = db.prepare("SELECT * FROM writings WHERE id = ?").get(existing.id);
+      const remaining = db
+        .prepare("SELECT * FROM writings ORDER BY created_at DESC LIMIT 3")
+        .all()
+        .map((row, idx) => ({
+          ...mapWritingRow(row),
+          number: String(idx + 1).padStart(2, "0"),
+        }));
+      sendJson(res, 200, {
+        ok: true,
+        updated: true,
+        writing: mapWritingRow(updated),
+        writings: remaining,
+      });
+      return;
+    }
+
     if (pathname === "/api/writings" && req.method === "GET") {
       const rows = db.prepare("SELECT * FROM writings ORDER BY created_at DESC LIMIT 3").all();
       sendJson(res, 200, { writings: rows.map(mapWritingRow) });

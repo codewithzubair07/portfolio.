@@ -12,6 +12,8 @@ import {
   Send,
   CheckCircle2,
   ImagePlus,
+  Pencil,
+  Save,
 } from "lucide-react";
 import {
   type WritingEntry,
@@ -20,6 +22,7 @@ import {
   fetchPublicWritings,
   fetchPublishStatus,
   publishWritingAndLinkedIn,
+  updateWritingOnServer,
   deleteWritingOnServer,
 } from "../utils/portfolioApi";
 import { pixelAudio } from "../utils/pixelAudio";
@@ -64,6 +67,130 @@ function compressImageToDataUrl(file: File): Promise<string> {
   });
 }
 
+interface PostImagePickerProps {
+  images: string[];
+  onChange: React.Dispatch<React.SetStateAction<string[]>>;
+  onError?: (msg: string) => void;
+}
+
+const PostImagePicker: React.FC<PostImagePickerProps> = ({ images, onChange, onError }) => {
+  const [urlInput, setUrlInput] = useState("");
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+    const remaining = MAX_POST_IMAGES - images.length;
+    if (remaining <= 0) {
+      pixelAudio.error();
+      onError?.(`Maximum ${MAX_POST_IMAGES} pictures per post.`);
+      return;
+    }
+    try {
+      const processed = await Promise.all(
+        files.slice(0, remaining).map((file) => compressImageToDataUrl(file))
+      );
+      pixelAudio.tick();
+      onChange((prev) => [...prev, ...processed].slice(0, MAX_POST_IMAGES));
+    } catch {
+      pixelAudio.error();
+      onError?.("Could not process one of the selected images.");
+    }
+  };
+
+  const addUrl = () => {
+    const trimmed = urlInput.trim();
+    if (!trimmed) return;
+    if (images.length >= MAX_POST_IMAGES) {
+      pixelAudio.error();
+      onError?.(`Maximum ${MAX_POST_IMAGES} pictures per post.`);
+      return;
+    }
+    pixelAudio.tick();
+    onChange((prev) => [...prev, trimmed]);
+    setUrlInput("");
+  };
+
+  return (
+    <div className="p-3 border-2 border-px-hairline bg-px-surface space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[11px] font-bold text-px-ink uppercase">
+          Pictures ({images.length}/{MAX_POST_IMAGES})
+        </span>
+        <div>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handleFiles}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              pixelAudio.tick();
+              inputRef.current?.click();
+            }}
+            disabled={images.length >= MAX_POST_IMAGES}
+            className="px-btn inline-flex items-center gap-1.5 px-2.5 py-1 bg-px-bg text-px-ink font-mono text-[11px] font-bold uppercase cursor-pointer disabled:opacity-50"
+          >
+            <ImagePlus className="w-3.5 h-3.5 text-px-accent" />
+            <span>Upload Image</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="flex gap-2">
+        <input
+          type="url"
+          value={urlInput}
+          onChange={(e) => setUrlInput(e.target.value)}
+          placeholder="Or paste an image URL (https://...)"
+          className="flex-1 px-2.5 py-1.5 border border-px-hairline focus:border-px-border bg-px-bg font-mono text-[11px] text-px-ink focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={addUrl}
+          disabled={!urlInput.trim() || images.length >= MAX_POST_IMAGES}
+          className="px-2.5 py-1 border border-px-border bg-px-alt hover:bg-px-ink hover:text-px-bg font-mono text-[11px] font-bold uppercase cursor-pointer disabled:opacity-50"
+        >
+          Add
+        </button>
+      </div>
+
+      {images.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+          {images.map((imgSrc, idx) => (
+            <div
+              key={`${idx}-${imgSrc.slice(0, 32)}`}
+              className="relative aspect-square border-2 border-px-border bg-px-bg overflow-hidden group"
+            >
+              <img
+                src={imgSrc}
+                alt={`Attachment ${idx + 1}`}
+                className="w-full h-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  pixelAudio.tick();
+                  onChange((prev) => prev.filter((_, i) => i !== idx));
+                }}
+                aria-label={`Remove image ${idx + 1}`}
+                className="absolute top-1 right-1 p-0.5 bg-px-ink text-px-bg border border-px-border hover:bg-px-accent cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const Journal: React.FC = () => {
   const [entries, setEntries] = useState<WritingEntry[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -83,14 +210,22 @@ export const Journal: React.FC = () => {
   const [postUrl, setPostUrl] = useState("");
   const [postText, setPostText] = useState("");
   const [postImages, setPostImages] = useState<string[]>([]);
-  const [imageUrlInput, setImageUrlInput] = useState("");
   const [autoPostLinkedIn, setAutoPostLinkedIn] = useState(true);
   const [publishing, setPublishing] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [feedFeedback, setFeedFeedback] = useState<string | null>(null);
   const [shareIntentUrl, setShareIntentUrl] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Edit Post modal state
+  const [isEditing, setIsEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editCategory, setEditCategory] = useState("LinkedIn Post");
+  const [editUrl, setEditUrl] = useState("");
+  const [editText, setEditText] = useState("");
+  const [editImages, setEditImages] = useState<string[]>([]);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -133,44 +268,73 @@ export const Journal: React.FC = () => {
     }
   };
 
-  const handleImageFilesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = "";
-    if (!files.length) return;
-    const remainingSlots = MAX_POST_IMAGES - postImages.length;
-    if (remainingSlots <= 0) {
+  const closeModal = () => {
+    setActiveArticle(null);
+    setIsEditing(false);
+    setEditError(null);
+  };
+
+  const openArticleReader = (entry: WritingEntry) => {
+    pixelAudio.blip(520);
+    setIsEditing(false);
+    setEditError(null);
+    setActiveArticle(entry);
+  };
+
+  const startEditing = (entry: WritingEntry) => {
+    pixelAudio.tick();
+    setActiveArticle(entry);
+    setEditTitle(entry.title);
+    setEditCategory(entry.category || "LinkedIn Post");
+    setEditUrl(entry.linkedinUrl || "");
+    setEditText(entry.excerpt);
+    setEditImages(getEntryImages(entry));
+    setEditError(null);
+    setIsEditing(true);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ownerPassword || !activeArticle || savingEdit) return;
+    setEditError(null);
+
+    if (!editTitle.trim() || !editText.trim()) {
       pixelAudio.error();
-      setSyncMsg(`Maximum ${MAX_POST_IMAGES} pictures per post.`);
+      setEditError("Post headline and body are required.");
       return;
     }
+
+    setSavingEdit(true);
     try {
-      const processed = await Promise.all(
-        files.slice(0, remainingSlots).map((file) => compressImageToDataUrl(file))
+      const res = await updateWritingOnServer(
+        {
+          id: activeArticle.id,
+          originalTitle: activeArticle.title,
+          title: editTitle.trim(),
+          category: editCategory,
+          excerpt: editText.trim(),
+          linkedinUrl: editUrl.trim() || undefined,
+          images: editImages,
+        },
+        ownerPassword
       );
-      pixelAudio.tick();
-      setPostImages((prev) => [...prev, ...processed].slice(0, MAX_POST_IMAGES));
-    } catch {
+      if (res.writings) {
+        setEntries(res.writings);
+      } else {
+        setEntries((prev) =>
+          prev.map((item) => (item.id === activeArticle.id ? res.writing : item))
+        );
+      }
+      setActiveArticle(res.writing);
+      setIsEditing(false);
+      pixelAudio.ship();
+      setFeedFeedback("Post updated! Changes & LinkedIn link synced live.");
+    } catch (err) {
       pixelAudio.error();
-      setSyncMsg("Could not process one of the selected images.");
+      setEditError(err instanceof Error ? err.message : "Could not save edits.");
+    } finally {
+      setSavingEdit(false);
     }
-  };
-
-  const handleAddImageUrl = () => {
-    const trimmed = imageUrlInput.trim();
-    if (!trimmed) return;
-    if (postImages.length >= MAX_POST_IMAGES) {
-      pixelAudio.error();
-      setSyncMsg(`Maximum ${MAX_POST_IMAGES} pictures per post.`);
-      return;
-    }
-    pixelAudio.tick();
-    setPostImages((prev) => [...prev, trimmed]);
-    setImageUrlInput("");
-  };
-
-  const removePostImage = (idx: number) => {
-    pixelAudio.tick();
-    setPostImages((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handlePublish = async (e: React.FormEvent) => {
@@ -203,7 +367,6 @@ export const Journal: React.FC = () => {
       setPostText("");
       setPostUrl("");
       setPostImages([]);
-      setImageUrlInput("");
       pixelAudio.ship();
 
       if (result.postedToLinkedIn) {
@@ -418,78 +581,11 @@ export const Journal: React.FC = () => {
               />
 
               {/* Attach Pictures (up to 4) */}
-              <div className="p-3 border-2 border-px-hairline bg-px-surface space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-bold text-px-ink uppercase">
-                    Pictures ({postImages.length}/{MAX_POST_IMAGES})
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleImageFilesChange}
-                      className="hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        pixelAudio.tick();
-                        fileInputRef.current?.click();
-                      }}
-                      disabled={postImages.length >= MAX_POST_IMAGES}
-                      className="px-btn inline-flex items-center gap-1.5 px-2.5 py-1 bg-px-bg text-px-ink font-mono text-[11px] font-bold uppercase cursor-pointer disabled:opacity-50"
-                    >
-                      <ImagePlus className="w-3.5 h-3.5 text-px-accent" />
-                      <span>Upload Image</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    value={imageUrlInput}
-                    onChange={(e) => setImageUrlInput(e.target.value)}
-                    placeholder="Or paste an image URL (https://...)"
-                    className="flex-1 px-2.5 py-1.5 border border-px-hairline focus:border-px-border bg-px-bg font-mono text-[11px] text-px-ink focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddImageUrl}
-                    disabled={!imageUrlInput.trim() || postImages.length >= MAX_POST_IMAGES}
-                    className="px-2.5 py-1 border border-px-border bg-px-alt hover:bg-px-ink hover:text-px-bg font-mono text-[11px] font-bold uppercase cursor-pointer disabled:opacity-50"
-                  >
-                    Add
-                  </button>
-                </div>
-
-                {postImages.length > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-                    {postImages.map((imgSrc, idx) => (
-                      <div
-                        key={`${idx}-${imgSrc.slice(0, 32)}`}
-                        className="relative aspect-square border-2 border-px-border bg-px-bg overflow-hidden group"
-                      >
-                        <img
-                          src={imgSrc}
-                          alt={`Attachment ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removePostImage(idx)}
-                          aria-label={`Remove image ${idx + 1}`}
-                          className="absolute top-1 right-1 p-0.5 bg-px-ink text-px-bg border border-px-border hover:bg-px-accent cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <PostImagePicker
+                images={postImages}
+                onChange={setPostImages}
+                onError={(msg) => setSyncMsg(msg)}
+              />
 
               <label className="flex items-center gap-2 font-mono text-xs text-px-ink cursor-pointer select-none">
                 <input
@@ -604,10 +700,7 @@ export const Journal: React.FC = () => {
               return (
                 <div
                   key={entry.id}
-                  onClick={() => {
-                    pixelAudio.blip(520);
-                    setActiveArticle(entry);
-                  }}
+                  onClick={() => openArticleReader(entry)}
                   className="w-full text-left p-4 sm:px-6 sm:py-5 hover:bg-px-alt transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer group"
                 >
                   <div className="flex items-start gap-4 min-w-0 flex-1">
@@ -645,7 +738,7 @@ export const Journal: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between md:justify-end gap-4 font-mono text-xs text-px-muted shrink-0">
+                  <div className="flex items-center justify-between md:justify-end gap-3 font-mono text-xs text-px-muted shrink-0">
                     <span className="inline-flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5" />
                       {entry.readTime}
@@ -655,19 +748,33 @@ export const Journal: React.FC = () => {
                       {entry.date}
                     </span>
                     {ownerUnlocked && (
-                      <button
-                        type="button"
-                        disabled={deletingId === entry.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDelete(entry);
-                        }}
-                        title="Delete post from website"
-                        aria-label={`Delete ${entry.title}`}
-                        className="w-8 h-8 border-2 border-px-border bg-px-surface text-px-accent hover:bg-px-accent hover:text-px-accent-ink flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            startEditing(entry);
+                          }}
+                          title="Edit post & LinkedIn URL"
+                          aria-label={`Edit ${entry.title}`}
+                          className="w-8 h-8 border-2 border-px-border bg-px-surface text-px-ink hover:bg-px-ink hover:text-px-bg flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingId === entry.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(entry);
+                          }}
+                          title="Delete post from website"
+                          aria-label={`Delete ${entry.title}`}
+                          className="w-8 h-8 border-2 border-px-border bg-px-surface text-px-accent hover:bg-px-accent hover:text-px-accent-ink flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     )}
                     <span className="w-8 h-8 border-2 border-px-border bg-px-surface group-hover:bg-px-accent group-hover:text-px-accent-ink flex items-center justify-center transition-colors">
                       <ArrowUpRight className="w-4 h-4" />
@@ -680,10 +787,10 @@ export const Journal: React.FC = () => {
         </div>
       </div>
 
-      {/* LinkedIn Post / Article Reader Modal */}
+      {/* LinkedIn Post / Article Reader & Editor Modal */}
       {activeArticle && (
         <div
-          onClick={() => setActiveArticle(null)}
+          onClick={closeModal}
           className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4 md:p-8"
         >
           <div
@@ -692,12 +799,18 @@ export const Journal: React.FC = () => {
           >
             <div className="flex items-center justify-between px-4 py-2.5 border-b-2 border-px-border bg-px-alt font-mono text-xs font-bold">
               <span className="inline-flex items-center gap-2 text-px-ink">
-                <FileText className="w-3.5 h-3.5 text-px-accent" />
-                LINKEDIN_{activeArticle.number}.MD
+                {isEditing ? (
+                  <Pencil className="w-3.5 h-3.5 text-px-accent" />
+                ) : (
+                  <FileText className="w-3.5 h-3.5 text-px-accent" />
+                )}
+                {isEditing
+                  ? `EDIT_LINKEDIN_${activeArticle.number}.MD`
+                  : `LINKEDIN_${activeArticle.number}.MD`}
               </span>
               <button
                 type="button"
-                onClick={() => setActiveArticle(null)}
+                onClick={closeModal}
                 className="p-1 border border-px-border bg-px-surface text-px-ink hover:bg-px-accent hover:text-px-accent-ink cursor-pointer"
                 aria-label="Close article"
               >
@@ -705,83 +818,190 @@ export const Journal: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-6 md:p-8 overflow-y-auto">
-              <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-px-muted uppercase tracking-wider mb-3">
-                <span className="text-px-accent font-bold">{activeArticle.category}</span>
-                <span>/</span>
-                <span>{activeArticle.date}</span>
-                <span>/</span>
-                <span>{activeArticle.readTime}</span>
-              </div>
-
-              <h3 className="font-display font-bold text-2xl sm:text-3xl text-px-ink leading-tight mb-5">
-                {activeArticle.title} {activeArticle.highlight}
-              </h3>
-
-              {getEntryImages(activeArticle).length > 0 && (
-                <div
-                  className={`grid gap-3 mb-5 ${
-                    getEntryImages(activeArticle).length === 1
-                      ? "grid-cols-1"
-                      : "grid-cols-1 sm:grid-cols-2"
-                  }`}
-                >
-                  {getEntryImages(activeArticle).map((src, idx) => (
-                    <a
-                      key={`${idx}-${src.slice(0, 32)}`}
-                      href={src}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block border-2 border-px-border bg-px-alt overflow-hidden hover:opacity-95 transition-opacity"
+            {isEditing ? (
+              <form onSubmit={handleSaveEdit} className="p-6 md:p-8 overflow-y-auto space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="block font-mono text-[10px] uppercase tracking-wider text-px-muted font-bold mb-1">
+                      Headline *
+                    </label>
+                    <input
+                      type="text"
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      placeholder="Post / Article Headline"
+                      className="w-full px-3 py-2 border-2 border-px-border bg-px-surface font-mono text-xs text-px-ink focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase tracking-wider text-px-muted font-bold mb-1">
+                      Category
+                    </label>
+                    <select
+                      value={editCategory}
+                      onChange={(e) => setEditCategory(e.target.value)}
+                      className="w-full px-2.5 py-2 border-2 border-px-border bg-px-surface font-mono text-xs text-px-ink focus:outline-none"
                     >
-                      <img
-                        src={src}
-                        alt={`${activeArticle.title} attachment ${idx + 1}`}
-                        className="w-full max-h-72 object-contain bg-px-surface"
-                      />
-                    </a>
-                  ))}
+                      <option value="LinkedIn Post">LinkedIn Post</option>
+                      <option value="LinkedIn Video Post">LinkedIn Video Post</option>
+                      <option value="LinkedIn Article">LinkedIn Article</option>
+                      <option value="Engineering Note">Engineering Note</option>
+                    </select>
+                  </div>
                 </div>
-              )}
 
-              <div className="p-4 border-2 border-px-hairline bg-px-bg font-mono text-xs sm:text-sm text-px-ink leading-relaxed whitespace-pre-wrap mb-6">
-                {activeArticle.excerpt}
-              </div>
-
-              <div className="border-t-2 border-px-hairline pt-5 flex flex-wrap justify-between items-center gap-3 font-mono text-xs">
-                <div className="flex items-center gap-2">
-                  {activeArticle.linkedinUrl && (
-                    <a
-                      href={activeArticle.linkedinUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-px-accent text-px-accent-ink font-bold uppercase"
-                    >
-                      <span>View on LinkedIn</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                  {ownerUnlocked && (
-                    <button
-                      type="button"
-                      disabled={deletingId === activeArticle.id}
-                      onClick={() => handleDelete(activeArticle)}
-                      className="px-btn inline-flex items-center gap-1.5 px-3 py-2 bg-px-surface text-px-accent font-bold cursor-pointer disabled:opacity-50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>{deletingId === activeArticle.id ? "Deleting..." : "Delete"}</span>
-                    </button>
-                  )}
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-px-muted font-bold mb-1">
+                    Connected LinkedIn Post URL
+                  </label>
+                  <input
+                    type="url"
+                    value={editUrl}
+                    onChange={(e) => setEditUrl(e.target.value)}
+                    placeholder="https://www.linkedin.com/posts/... or https://lnkd.in/..."
+                    className="w-full px-3 py-2 border-2 border-px-border bg-px-surface font-mono text-xs text-px-ink focus:outline-none"
+                  />
+                  <p className="font-mono text-[10px] text-px-muted mt-1">
+                    Paste your live LinkedIn post link here so &ldquo;View on LinkedIn&rdquo; opens this exact post.
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveArticle(null)}
-                  className="px-btn px-4 py-2 bg-px-ink text-px-bg font-bold uppercase cursor-pointer"
-                >
-                  Close
-                </button>
+
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-px-muted font-bold mb-1">
+                    Post Content *
+                  </label>
+                  <textarea
+                    rows={7}
+                    value={editText}
+                    onChange={(e) => setEditText(e.target.value)}
+                    placeholder="Write or fix your post text..."
+                    className="w-full px-3 py-2 border-2 border-px-border bg-px-surface font-mono text-xs text-px-ink focus:outline-none"
+                  />
+                </div>
+
+                <PostImagePicker
+                  images={editImages}
+                  onChange={setEditImages}
+                  onError={(msg) => setEditError(msg)}
+                />
+
+                {editError && (
+                  <div className="p-2.5 border border-px-border bg-px-bg font-mono text-[11px] text-px-accent font-semibold">
+                    {editError}
+                  </div>
+                )}
+
+                <div className="border-t-2 border-px-hairline pt-4 flex flex-wrap justify-between items-center gap-3 font-mono text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      pixelAudio.tick();
+                      setIsEditing(false);
+                      setEditError(null);
+                    }}
+                    className="px-btn px-4 py-2 bg-px-surface text-px-ink font-bold uppercase cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingEdit}
+                    className="px-btn inline-flex items-center gap-1.5 px-5 py-2 bg-px-accent text-px-accent-ink font-bold uppercase cursor-pointer disabled:opacity-60"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{savingEdit ? "Saving..." : "Save Changes"}</span>
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="p-6 md:p-8 overflow-y-auto">
+                <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-px-muted uppercase tracking-wider mb-3">
+                  <span className="text-px-accent font-bold">{activeArticle.category}</span>
+                  <span>/</span>
+                  <span>{activeArticle.date}</span>
+                  <span>/</span>
+                  <span>{activeArticle.readTime}</span>
+                </div>
+
+                <h3 className="font-display font-bold text-2xl sm:text-3xl text-px-ink leading-tight mb-5">
+                  {activeArticle.title} {activeArticle.highlight}
+                </h3>
+
+                {getEntryImages(activeArticle).length > 0 && (
+                  <div
+                    className={`grid gap-3 mb-5 ${
+                      getEntryImages(activeArticle).length === 1
+                        ? "grid-cols-1"
+                        : "grid-cols-1 sm:grid-cols-2"
+                    }`}
+                  >
+                    {getEntryImages(activeArticle).map((src, idx) => (
+                      <a
+                        key={`${idx}-${src.slice(0, 32)}`}
+                        href={src}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block border-2 border-px-border bg-px-alt overflow-hidden hover:opacity-95 transition-opacity"
+                      >
+                        <img
+                          src={src}
+                          alt={`${activeArticle.title} attachment ${idx + 1}`}
+                          className="w-full max-h-72 object-contain bg-px-surface"
+                        />
+                      </a>
+                    ))}
+                  </div>
+                )}
+
+                <div className="p-4 border-2 border-px-hairline bg-px-bg font-mono text-xs sm:text-sm text-px-ink leading-relaxed whitespace-pre-wrap mb-6">
+                  {activeArticle.excerpt}
+                </div>
+
+                <div className="border-t-2 border-px-hairline pt-5 flex flex-wrap justify-between items-center gap-3 font-mono text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeArticle.linkedinUrl && (
+                      <a
+                        href={activeArticle.linkedinUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-px-accent text-px-accent-ink font-bold uppercase"
+                      >
+                        <span>View on LinkedIn</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                    {ownerUnlocked && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => startEditing(activeArticle)}
+                          className="px-btn inline-flex items-center gap-1.5 px-3 py-2 bg-px-surface text-px-ink font-bold cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingId === activeArticle.id}
+                          onClick={() => handleDelete(activeArticle)}
+                          className="px-btn inline-flex items-center gap-1.5 px-3 py-2 bg-px-surface text-px-accent font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>{deletingId === activeArticle.id ? "Deleting..." : "Delete"}</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="px-btn px-4 py-2 bg-px-ink text-px-bg font-bold uppercase cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}

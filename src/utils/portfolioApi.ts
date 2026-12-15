@@ -339,3 +339,41 @@ export async function deleteWritingOnServer(
     writings: Array.isArray(data.writings) ? data.writings : undefined,
   };
 }
+
+export async function updateWritingOnServer(
+  payload: {
+    id: string;
+    originalTitle?: string;
+    title: string;
+    category: string;
+    excerpt: string;
+    linkedinUrl?: string;
+    images?: string[];
+  },
+  ownerPassword: string
+): Promise<{ writing: WritingEntry; writings?: WritingEntry[] }> {
+  const res = await fetch("/api/publish-writing", {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      "x-owner-password": ownerPassword,
+    },
+    body: JSON.stringify(payload),
+  });
+  const ct = res.headers.get("content-type") || "";
+  if (!ct.includes("application/json")) {
+    throw new Error("Update API unreachable.");
+  }
+  const data = (await res.json()) as {
+    writing?: WritingEntry;
+    writings?: WritingEntry[];
+    error?: string;
+  };
+  if (!res.ok || !data.writing) {
+    throw new Error(data.error || "Failed updating post.");
+  }
+  return {
+    writing: data.writing,
+    writings: Array.isArray(data.writings) ? data.writings : undefined,
+  };
+}
