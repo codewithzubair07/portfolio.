@@ -776,9 +776,20 @@ export const Journal: React.FC = () => {
                         </button>
                       </div>
                     )}
-                    <span className="w-8 h-8 border-2 border-px-border bg-px-surface group-hover:bg-px-accent group-hover:text-px-accent-ink flex items-center justify-center transition-colors">
+                    <a
+                      href={entry.linkedinUrl || LINKEDIN_PROFILE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        pixelAudio.tick();
+                      }}
+                      title="Open post on LinkedIn"
+                      aria-label={`Open ${entry.title} on LinkedIn`}
+                      className="w-8 h-8 border-2 border-px-border bg-px-surface text-px-ink hover:bg-px-accent hover:text-px-accent-ink flex items-center justify-center transition-colors"
+                    >
                       <ArrowUpRight className="w-4 h-4" />
-                    </span>
+                    </a>
                   </div>
                 </div>
               );
